@@ -106,7 +106,7 @@
           <div class="form-group">
             <label for="txAmount">금액 (원)</label>
             <div class="amount-input-wrapper">
-              <input type="number" id="txAmount" placeholder="0" min="0" required>
+              <input type="text" id="txAmount" class="numeric-only-input" placeholder="0" autocomplete="off" required>
               <span class="currency-unit">원</span>
             </div>
             <div class="quick-amount-buttons">
@@ -338,7 +338,7 @@
               </select>
               <input type="text" id="eventName" placeholder="이름 (예: 삼촌, 김철수)" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color);">
               <input type="text" id="eventRelation" placeholder="관계/메모 (예: 직장동료, 사촌)" style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color);">
-              <input type="number" id="eventAmount" placeholder="금액 (원)" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color);">
+              <input type="text" id="eventAmount" class="numeric-only-input" placeholder="금액 (원)" autocomplete="off" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color);">
               <button type="submit" id="addEventSubmitBtn" class="action-btn-sm" style="background: var(--primary-color); color: #fff; height: 36px;">+ 등록</button>
             </form>
           </div>
@@ -395,7 +395,7 @@
         </p>
         <div class="form-group">
           <label for="roomCodeInput">우리 부부 공유 코드 (영문/숫자)</label>
-          <input type="text" id="roomCodeInput" placeholder="예: ourhouse2026">
+          <input type="text" id="roomCodeInput" lang="en" placeholder="예: ourhouse2026">
         </div>
         <button id="copyInviteLinkBtn" class="submit-btn" style="background:#10b981; margin-bottom:10px;">
           🔗 배우자에게 카톡 초댓링크 보내기 (추천!)
@@ -474,7 +474,7 @@
           <h5 style="margin-bottom:8px; font-size:13px; color:var(--primary-color);">+ 새 고정지출 항목 추가</h5>
           <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:8px;">
             <input type="text" id="fixedTitleInput" placeholder="항목명 (예: 삼성화재, 관리비)" style="padding:6px 10px; font-size:13px; border-radius:6px; border:1px solid var(--border-color);">
-            <input type="number" id="fixedAmountInput" placeholder="금액 (원)" style="padding:6px 10px; font-size:13px; border-radius:6px; border:1px solid var(--border-color);">
+            <input type="text" id="fixedAmountInput" class="numeric-only-input" placeholder="금액 (원)" autocomplete="off" style="padding:6px 10px; font-size:13px; border-radius:6px; border:1px solid var(--border-color);">
           </div>
           <div style="display:grid; grid-template-columns: 1fr 1fr 80px; gap:8px;">
             <select id="fixedPayMethodSelect" style="padding:6px; font-size:12px; border-radius:6px; border:1px solid var(--border-color);"></select>
@@ -533,7 +533,7 @@
           </div>
           <div class="form-group">
             <label for="editEventAmount">금액 (원)</label>
-            <input type="number" id="editEventAmount" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color); width: 100%;">
+            <input type="text" id="editEventAmount" class="numeric-only-input" autocomplete="off" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color); width: 100%;">
           </div>
           <button type="submit" id="saveEditEventBtn" class="submit-btn" style="margin-top: 10px;">변경사항 저장</button>
         </form>

@@ -510,7 +510,30 @@ let categoryChartInstance = null;
 let payMethodChartInstance = null;
 let roomRef = null;
 
+// Keep numeric inputs as type="text" so Chromium/Windows IME stays in Hangul mode,
+// while stripping non-digit characters safely around IME composition.
+function sanitizeNumericField(input) {
+  const cleaned = input.value.replace(/[^0-9]/g, '');
+  if (input.value !== cleaned) {
+    input.value = cleaned;
+  }
+}
+
+function setupNumericInputSanitizer() {
+  const handleNumericEvent = (e) => {
+    const target = e.target;
+    if (!target || !target.classList || !target.classList.contains('numeric-only-input')) return;
+    if (e.type === 'input' && e.isComposing) return;
+    sanitizeNumericField(target);
+  };
+
+  document.addEventListener('input', handleNumericEvent);
+  document.addEventListener('compositionend', handleNumericEvent);
+  document.addEventListener('focusout', handleNumericEvent);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  setupNumericInputSanitizer();
   loadStoredData();
   setupEventListeners();
   initFirebaseSync();
@@ -1215,7 +1238,7 @@ function renderBudgets() {
         <div class="budget-inputs" style="display:flex; align-items:center; gap:6px;">
           <span style="font-size:12px; color:var(--text-secondary);">지출: <b>${actualExpense.toLocaleString()} 원</b> /</span>
           <label style="font-size:12px;">목표 예산:</label>
-          <input type="number" class="budget-input-field" data-cat="${cat}" value="${targetBudget}" placeholder="0" style="width:100px;"> 원
+          <input type="text" class="budget-input-field numeric-only-input" data-cat="${cat}" value="${targetBudget}" placeholder="0" autocomplete="off" style="width:100px;"> 원
           <button type="button" class="action-icon-btn" onclick="removeBudgetCategory('${cat}')" title="이 달의 예산에서 제외/삭제" style="margin-left:6px; color:#ef4444;">🗑️</button>
         </div>
       </div>
@@ -1791,8 +1814,12 @@ function exportBackupJSON() {
     transactions: state.transactions,
     payMethods: state.payMethods,
     categories: state.categories,
+    incomeCategories: state.incomeCategories,
     budgets: state.budgets,
-    budgetOrders: state.budgetOrders
+    budgetOrders: state.budgetOrders,
+    fixedExpenses: state.fixedExpenses,
+    familyEvents: state.familyEvents,
+    memos: state.memos
   };
   const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1811,8 +1838,12 @@ function importBackupJSON(e) {
       if (data.transactions) state.transactions = data.transactions;
       if (data.payMethods) state.payMethods = data.payMethods;
       if (data.categories) state.categories = data.categories;
+      if (data.incomeCategories) state.incomeCategories = data.incomeCategories;
       if (data.budgets) state.budgets = data.budgets;
       if (data.budgetOrders) state.budgetOrders = data.budgetOrders;
+      if (data.fixedExpenses) state.fixedExpenses = data.fixedExpenses;
+      if (data.familyEvents) state.familyEvents = data.familyEvents;
+      if (data.memos) state.memos = data.memos;
 
       pushDataToFirebase();
       alert('데이터 복원이 완료되었습니다!');
