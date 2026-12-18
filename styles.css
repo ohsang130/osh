@@ -1174,6 +1174,139 @@ input:focus, select:focus {
   height: 300px;
 }
 
+.compare-mode-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.compare-mode-btn,
+.compare-reset-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.compare-mode-btn:hover,
+.compare-reset-btn:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.compare-mode-btn.active {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #ffffff;
+}
+
+.compare-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+  padding: 10px;
+  margin-bottom: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.compare-cat-chip {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.compare-cat-chip:hover {
+  border-color: var(--primary-color);
+}
+
+.compare-cat-chip.active {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.yearly-compare-table-wrap {
+  margin-top: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+}
+
+.yearly-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.yearly-compare-table th,
+.yearly-compare-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.yearly-compare-table th {
+  background: var(--bg-card-subtle);
+  color: var(--text-secondary);
+  font-weight: 700;
+  text-align: right;
+}
+
+.yearly-compare-table th:first-child,
+.yearly-compare-table td:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.yearly-compare-table td {
+  text-align: right;
+  color: var(--text-primary);
+}
+
+.yearly-compare-table tfoot td {
+  background: var(--bg-card-subtle);
+  font-weight: 800;
+  border-bottom: none;
+}
+
+.yearly-diff-up {
+  color: var(--expense-color);
+  font-weight: 700;
+}
+
+.yearly-diff-down {
+  color: var(--income-color);
+  font-weight: 700;
+}
+
+.yearly-diff-flat {
+  color: var(--text-muted);
+}
+
+.yearly-empty-msg {
+  padding: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 /* Password Lock Screen Overlay Styling */
 .lock-screen-overlay {
   position: fixed;

@@ -509,7 +509,12 @@ const INITIAL_SAMPLE_DATA = [
 let categoryChartInstance = null;
 let payMethodChartInstance = null;
 let annualChartInstance = null;
+let yearlyCategoryChartInstance = null;
 let roomRef = null;
+
+const DEFAULT_COMPARE_CATEGORIES = ['생활비', '유류비', '하이패스'];
+let selectedCompareCategories = [...DEFAULT_COMPARE_CATEGORIES];
+let yearlyCompareMode = 'yearly'; // 'yearly' | 'monthly'
 
 // Format amount strings with thousands separators and parse safely across all amount inputs.
 function formatAmountInputValue(val) {
@@ -932,6 +937,43 @@ function setupEventListeners() {
   if (copyBudgetBtn) {
     copyBudgetBtn.addEventListener('click', copyPrevMonthBudget);
   }
+
+  // Yearly Category Comparison Controls
+  const compareYearlyBtn = document.getElementById('compareModeYearlyBtn');
+  const compareMonthlyBtn = document.getElementById('compareModeMonthlyBtn');
+  const resetCompareBtn = document.getElementById('resetCompareCatsBtn');
+  const clearCompareBtn = document.getElementById('clearCompareCatsBtn');
+
+  if (compareYearlyBtn) {
+    compareYearlyBtn.addEventListener('click', () => {
+      yearlyCompareMode = 'yearly';
+      compareYearlyBtn.classList.add('active');
+      if (compareMonthlyBtn) compareMonthlyBtn.classList.remove('active');
+      updateYearlyCategoryComparison();
+    });
+  }
+  if (compareMonthlyBtn) {
+    compareMonthlyBtn.addEventListener('click', () => {
+      yearlyCompareMode = 'monthly';
+      compareMonthlyBtn.classList.add('active');
+      if (compareYearlyBtn) compareYearlyBtn.classList.remove('active');
+      updateYearlyCategoryComparison();
+    });
+  }
+  if (resetCompareBtn) {
+    resetCompareBtn.addEventListener('click', () => {
+      selectedCompareCategories = [...DEFAULT_COMPARE_CATEGORIES];
+      renderCompareCategoryChips();
+      updateYearlyCategoryComparison();
+    });
+  }
+  if (clearCompareBtn) {
+    clearCompareBtn.addEventListener('click', () => {
+      selectedCompareCategories = [];
+      renderCompareCategoryChips();
+      updateYearlyCategoryComparison();
+    });
+  }
 }
 
 // Master Render Function
@@ -947,7 +989,7 @@ window.renderApp = function renderApp() {
   renderBudgets();
   renderMonthlyMemo();
   renderEventsTab();
-  if (categoryChartInstance && payMethodChartInstance && annualChartInstance) {
+  if (categoryChartInstance && payMethodChartInstance && annualChartInstance && yearlyCategoryChartInstance) {
     updateCharts();
   }
 };
@@ -1770,6 +1812,58 @@ function renderCalendar() {
 
 
 
+function createCurrencyChartOptions() {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString('ko-KR')}원`
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: (value) => {
+            const num = Number(value) || 0;
+            if (num >= 10000) {
+              return `${(num / 10000).toLocaleString('ko-KR')}만`;
+            }
+            return `${num.toLocaleString('ko-KR')}원`;
+          }
+        }
+      }
+    }
+  };
+}
+
+function renderYearlyCategoryChart(chartType, labels, datasets) {
+  const canvas = document.getElementById('yearlyCategoryChart');
+  if (!canvas) return;
+
+  if (yearlyCategoryChartInstance && yearlyCategoryChartInstance.config.type !== chartType) {
+    yearlyCategoryChartInstance.destroy();
+    yearlyCategoryChartInstance = null;
+  }
+
+  if (!yearlyCategoryChartInstance) {
+    yearlyCategoryChartInstance = new Chart(canvas.getContext('2d'), {
+      type: chartType,
+      data: { labels, datasets },
+      options: createCurrencyChartOptions()
+    });
+    return;
+  }
+
+  yearlyCategoryChartInstance.data.labels = labels;
+  yearlyCategoryChartInstance.data.datasets = datasets;
+  yearlyCategoryChartInstance.update();
+}
+
 function initCharts() {
   const catCtx = document.getElementById('categoryChart').getContext('2d');
   categoryChartInstance = new Chart(catCtx, {
@@ -1811,35 +1905,11 @@ function initCharts() {
           }
         ]
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          tooltip: {
-            callbacks: {
-              label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString('ko-KR')}원`
-            }
-          }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: {
-              callback: (value) => {
-                const num = Number(value) || 0;
-                if (num >= 10000) {
-                  return `${(num / 10000).toLocaleString('ko-KR')}만`;
-                }
-                return `${num.toLocaleString('ko-KR')}원`;
-              }
-            }
-          }
-        }
-      }
+      options: createCurrencyChartOptions()
     });
   }
 
+  renderYearlyCategoryChart('bar', [], []);
   updateCharts();
 }
 
@@ -1866,6 +1936,217 @@ function updateCharts() {
   payMethodChartInstance.update();
 
   updateAnnualComparisonChart();
+  renderCompareCategoryChips();
+  updateYearlyCategoryComparison();
+}
+
+function getAllExpenseYears() {
+  const yearSet = new Set();
+  state.transactions.forEach(tx => {
+    if (!tx.date) return;
+    const year = Number(tx.date.split('-')[0]);
+    if (year >= 2000 && year <= 2100) {
+      yearSet.add(year);
+    }
+  });
+  if (yearSet.size === 0) yearSet.add(state.currentYear);
+  return Array.from(yearSet).sort((a, b) => a - b);
+}
+
+function getAllComparableCategories() {
+  const seen = new Set();
+  const list = [];
+  const addCat = (cat) => {
+    if (cat && !seen.has(cat)) {
+      seen.add(cat);
+      list.push(cat);
+    }
+  };
+
+  DEFAULT_COMPARE_CATEGORIES.forEach(addCat);
+  (state.categories || []).forEach(addCat);
+  state.transactions.forEach(tx => {
+    if (tx.type !== 'income') addCat(tx.category);
+  });
+  return list;
+}
+
+function renderCompareCategoryChips() {
+  const container = document.getElementById('compareCategoryChips');
+  if (!container) return;
+
+  const allCats = getAllComparableCategories();
+  const selectedSet = new Set(selectedCompareCategories);
+  container.innerHTML = '';
+
+  allCats.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'compare-cat-chip' + (selectedSet.has(cat) ? ' active' : '');
+    btn.textContent = `${getCategoryEmoji(cat)} ${cat}`;
+    btn.addEventListener('click', () => {
+      if (selectedSet.has(cat)) {
+        selectedCompareCategories = selectedCompareCategories.filter(c => c !== cat);
+      } else {
+        selectedCompareCategories = [...selectedCompareCategories, cat];
+      }
+      renderCompareCategoryChips();
+      updateYearlyCategoryComparison();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function updateYearlyCategoryComparison() {
+  const years = getAllExpenseYears();
+  const cats = selectedCompareCategories;
+  const palette = ['#5850ec', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#06b6d4'];
+
+  // Aggregate [year][category] and [year][monthIdx] for selected categories
+  const yearlyTotalsByCat = {};
+  const monthlyTotalsByYear = {};
+  years.forEach(y => {
+    yearlyTotalsByCat[y] = {};
+    monthlyTotalsByYear[y] = Array(12).fill(0);
+  });
+
+  const selectedSet = new Set(cats);
+  state.transactions.forEach(tx => {
+    if (!tx.date || tx.type === 'income') return;
+    if (!selectedSet.has(tx.category)) return;
+    const [y, m] = tx.date.split('-').map(Number);
+    if (!yearlyTotalsByCat[y] || m < 1 || m > 12) return;
+    const amt = Number(tx.amount) || 0;
+    yearlyTotalsByCat[y][tx.category] = (yearlyTotalsByCat[y][tx.category] || 0) + amt;
+    monthlyTotalsByYear[y][m - 1] += amt;
+  });
+
+  let chartType = 'bar';
+  let labels = years.map(y => `${y}년`);
+  let datasets = [];
+
+  if (cats.length > 0 && yearlyCompareMode === 'monthly') {
+    chartType = 'line';
+    labels = Array.from({ length: 12 }, (_, idx) => `${idx + 1}월`);
+    datasets = years.map((y, idx) => {
+      const color = palette[idx % palette.length];
+      return {
+        label: `${y}년 선택 합계`,
+        data: monthlyTotalsByYear[y],
+        borderColor: color,
+        backgroundColor: color + '22',
+        borderWidth: 2.5,
+        tension: 0.25,
+        fill: false,
+        pointRadius: 4
+      };
+    });
+  } else if (cats.length > 0) {
+    datasets = cats.map((cat, idx) => {
+      const color = palette[idx % palette.length];
+      return {
+        label: `${getCategoryEmoji(cat)} ${cat}`,
+        data: years.map(y => yearlyTotalsByCat[y][cat] || 0),
+        backgroundColor: color + 'cc',
+        borderColor: color,
+        borderWidth: 1,
+        borderRadius: 4
+      };
+    });
+  }
+
+  renderYearlyCategoryChart(chartType, labels, datasets);
+  renderYearlyCategoryTable(years, cats, yearlyTotalsByCat);
+}
+
+function formatYoYDiffCell(prevVal, lastVal) {
+  const diff = lastVal - prevVal;
+  if (diff === 0) {
+    return '<span class="yearly-diff-flat">0 원 (변동없음)</span>';
+  }
+  const sign = diff > 0 ? '+' : '';
+  const cls = diff > 0 ? 'yearly-diff-up' : 'yearly-diff-down';
+  let pctStr = '';
+  if (prevVal > 0) {
+    pctStr = ` (${sign}${((diff / prevVal) * 100).toFixed(1)}%)`;
+  } else if (lastVal > 0) {
+    pctStr = ' (신규)';
+  }
+  return `<span class="${cls}">${sign}${diff.toLocaleString('ko-KR')} 원${pctStr}</span>`;
+}
+
+function renderYearlyCategoryTable(years, cats, yearlyTotalsByCat) {
+  const wrap = document.getElementById('yearlyCategoryTableWrap');
+  if (!wrap) return;
+
+  if (cats.length === 0) {
+    wrap.innerHTML = '<div class="yearly-empty-msg">위에서 비교할 카테고리를 1개 이상 선택해 주세요.</div>';
+    return;
+  }
+
+  const hasYoY = years.length >= 2;
+  const prevYear = hasYoY ? years[years.length - 2] : null;
+  const lastYear = hasYoY ? years[years.length - 1] : null;
+
+  const yearHeaders = years.map(y => `<th>${y}년</th>`).join('');
+  const yoyHeader = hasYoY ? `<th>전년 대비 (${prevYear}→${lastYear})</th>` : '';
+
+  const yearSums = {};
+  years.forEach(y => { yearSums[y] = 0; });
+  let grandTotal = 0;
+
+  const bodyRows = cats.map(cat => {
+    let rowSum = 0;
+    const yearCells = years.map(y => {
+      const val = yearlyTotalsByCat[y][cat] || 0;
+      yearSums[y] += val;
+      rowSum += val;
+      return `<td>${val.toLocaleString('ko-KR')} 원</td>`;
+    }).join('');
+    grandTotal += rowSum;
+
+    const yoyCell = hasYoY
+      ? `<td>${formatYoYDiffCell(yearlyTotalsByCat[prevYear][cat] || 0, yearlyTotalsByCat[lastYear][cat] || 0)}</td>`
+      : '';
+
+    return `
+      <tr>
+        <td>${getCategoryEmoji(cat)} ${cat}</td>
+        ${yearCells}
+        ${yoyCell}
+        <td><b>${rowSum.toLocaleString('ko-KR')} 원</b></td>
+      </tr>
+    `;
+  }).join('');
+
+  const footerYearCells = years.map(y => `<td>${yearSums[y].toLocaleString('ko-KR')} 원</td>`).join('');
+  const footerYoYCell = hasYoY
+    ? `<td>${formatYoYDiffCell(yearSums[prevYear], yearSums[lastYear])}</td>`
+    : '';
+
+  wrap.innerHTML = `
+    <table class="yearly-compare-table">
+      <thead>
+        <tr>
+          <th>카테고리</th>
+          ${yearHeaders}
+          ${yoyHeader}
+          <th>누적 합계</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${bodyRows}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td>선택 항목 합계</td>
+          ${footerYearCells}
+          ${footerYoYCell}
+          <td>${grandTotal.toLocaleString('ko-KR')} 원</td>
+        </tr>
+      </tfoot>
+    </table>
+  `;
 }
 
 function updateAnnualComparisonChart() {

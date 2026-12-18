@@ -276,6 +276,26 @@
                 <canvas id="annualComparisonChart"></canvas>
               </div>
             </div>
+            <div class="chart-card annual-chart-card">
+              <div class="annual-chart-header">
+                <h4>📈 연도별 카테고리 지출 비교 (생활비 · 유류비 · 하이패스 등)</h4>
+                <div class="compare-mode-controls">
+                  <button type="button" id="compareModeYearlyBtn" class="compare-mode-btn active">📊 연도별 합계</button>
+                  <button type="button" id="compareModeMonthlyBtn" class="compare-mode-btn">📈 월별(1~12월) 추이</button>
+                  <button type="button" id="resetCompareCatsBtn" class="compare-reset-btn" title="생활비, 유류비, 하이패스 기본 선택">↺ 기본 3종</button>
+                  <button type="button" id="clearCompareCatsBtn" class="compare-reset-btn">선택 해제</button>
+                </div>
+              </div>
+              <div id="compareCategoryChips" class="compare-category-chips">
+                <!-- Dynamically populated category toggle chips -->
+              </div>
+              <div class="chart-wrapper annual-chart-wrapper">
+                <canvas id="yearlyCategoryChart"></canvas>
+              </div>
+              <div id="yearlyCategoryTableWrap" class="yearly-compare-table-wrap">
+                <!-- Dynamically populated yearly comparison table -->
+              </div>
+            </div>
           </div>
         </div>
 
