@@ -508,14 +508,41 @@ const INITIAL_SAMPLE_DATA = [
 
 let categoryChartInstance = null;
 let payMethodChartInstance = null;
+let annualChartInstance = null;
 let roomRef = null;
 
-// Keep numeric inputs as type="text" so Chromium/Windows IME stays in Hangul mode,
-// while stripping non-digit characters safely around IME composition.
+// Format amount strings with thousands separators and parse safely across all amount inputs.
+function formatAmountInputValue(val) {
+  const digits = String(val ?? '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function parseFormattedAmount(val) {
+  const digits = String(val ?? '').replace(/[^0-9]/g, '');
+  return digits ? parseInt(digits, 10) : 0;
+}
+
 function sanitizeNumericField(input) {
-  const cleaned = input.value.replace(/[^0-9]/g, '');
-  if (input.value !== cleaned) {
-    input.value = cleaned;
+  const raw = input.value;
+  const cursorPos = typeof input.selectionStart === 'number' ? input.selectionStart : raw.length;
+  const digitsBeforeCursor = raw.slice(0, cursorPos).replace(/[^0-9]/g, '').length;
+  const formatted = formatAmountInputValue(raw);
+
+  if (raw !== formatted) {
+    input.value = formatted;
+    if (document.activeElement === input && typeof input.setSelectionRange === 'function') {
+      let newPos = 0;
+      let seenDigits = 0;
+      while (newPos < formatted.length && seenDigits < digitsBeforeCursor) {
+        if (/[0-9]/.test(formatted[newPos])) {
+          seenDigits++;
+        }
+        newPos++;
+      }
+      input.setSelectionRange(newPos, newPos);
+    }
   }
 }
 
@@ -694,8 +721,8 @@ function setupEventListeners() {
     btn.addEventListener('click', (e) => {
       const addVal = parseInt(e.target.dataset.add, 10);
       const amountInput = document.getElementById('txAmount');
-      const currentVal = parseInt(amountInput.value, 10) || 0;
-      amountInput.value = currentVal + addVal;
+      const currentVal = parseFormattedAmount(amountInput.value);
+      amountInput.value = formatAmountInputValue(currentVal + addVal);
     });
   });
 
@@ -920,6 +947,9 @@ window.renderApp = function renderApp() {
   renderBudgets();
   renderMonthlyMemo();
   renderEventsTab();
+  if (categoryChartInstance && payMethodChartInstance && annualChartInstance) {
+    updateCharts();
+  }
 };
 
 function renderMonthlyMemo() {
@@ -1238,7 +1268,7 @@ function renderBudgets() {
         <div class="budget-inputs" style="display:flex; align-items:center; gap:6px;">
           <span style="font-size:12px; color:var(--text-secondary);">지출: <b>${actualExpense.toLocaleString()} 원</b> /</span>
           <label style="font-size:12px;">목표 예산:</label>
-          <input type="text" class="budget-input-field numeric-only-input" data-cat="${cat}" value="${targetBudget}" placeholder="0" autocomplete="off" style="width:100px;"> 원
+          <input type="text" class="budget-input-field numeric-only-input" data-cat="${cat}" value="${formatAmountInputValue(targetBudget)}" placeholder="0" autocomplete="off" style="width:100px;"> 원
           <button type="button" class="action-icon-btn" onclick="removeBudgetCategory('${cat}')" title="이 달의 예산에서 제외/삭제" style="margin-left:6px; color:#ef4444;">🗑️</button>
         </div>
       </div>
@@ -1288,7 +1318,7 @@ function handleAddBudgetCategory() {
   // 현재 입력창에 수정 중인 금액들 먼저 state에 반영
   document.querySelectorAll('.budget-input-field').forEach(inp => {
     const cat = inp.dataset.cat;
-    state.budgets[monthKey][cat] = parseInt(inp.value, 10) || 0;
+    state.budgets[monthKey][cat] = parseFormattedAmount(inp.value);
   });
 
   // 새 항목 추가 (기본 0원)
@@ -1317,7 +1347,7 @@ window.removeBudgetCategory = function(cat) {
   document.querySelectorAll('.budget-input-field').forEach(inp => {
     const c = inp.dataset.cat;
     if (c !== cat) {
-      state.budgets[monthKey][c] = parseInt(inp.value, 10) || 0;
+      state.budgets[monthKey][c] = parseFormattedAmount(inp.value);
     }
   });
 
@@ -1341,7 +1371,7 @@ window.moveBudgetCategory = function(idx, direction) {
   // 현재 입력창에 수정 중인 금액들 먼저 state에 반영
   document.querySelectorAll('.budget-input-field').forEach(inp => {
     const c = inp.dataset.cat;
-    state.budgets[monthKey][c] = parseInt(inp.value, 10) || 0;
+    state.budgets[monthKey][c] = parseFormattedAmount(inp.value);
   });
 
   const activeBudgetCats = [...getActiveBudgetCategories(monthKey)];
@@ -1425,7 +1455,7 @@ function saveBudgets() {
   const currentOrder = [];
   document.querySelectorAll('.budget-input-field').forEach(inp => {
     const cat = inp.dataset.cat;
-    const val = parseInt(inp.value, 10) || 0;
+    const val = parseFormattedAmount(inp.value);
     currentObj[cat] = val;
     currentOrder.push(cat);
   });
@@ -1600,7 +1630,7 @@ function renderTransactionList() {
 
 function handleAddOrUpdateTx() {
   const date = document.getElementById('txDate').value;
-  const amount = parseInt(document.getElementById('txAmount').value, 10);
+  const amount = parseFormattedAmount(document.getElementById('txAmount').value);
   const memo = document.getElementById('txMemo').value.trim();
 
   if (!date || !amount || amount <= 0) {
@@ -1665,7 +1695,7 @@ window.editTx = function(id) {
   }
 
   document.getElementById('txDate').value = tx.date;
-  document.getElementById('txAmount').value = tx.amount;
+  document.getElementById('txAmount').value = formatAmountInputValue(tx.amount);
   document.getElementById('txMemo').value = tx.memo || '';
   
   state.selectedPayMethod = tx.payMethod || (state.type === 'income' ? '현금' : state.payMethods[0]);
@@ -1754,6 +1784,63 @@ function initCharts() {
     data: { labels: [], datasets: [{ label: '지출 금액 (원)', data: [], backgroundColor: '#5850ec' }] },
     options: { responsive: true, maintainAspectRatio: false }
   });
+
+  const annualCanvas = document.getElementById('annualComparisonChart');
+  if (annualCanvas) {
+    const annualCtx = annualCanvas.getContext('2d');
+    annualChartInstance = new Chart(annualCtx, {
+      type: 'bar',
+      data: {
+        labels: Array.from({ length: 12 }, (_, idx) => `${idx + 1}월`),
+        datasets: [
+          {
+            label: '수입',
+            data: Array(12).fill(0),
+            backgroundColor: 'rgba(16, 185, 129, 0.8)',
+            borderColor: '#10b981',
+            borderWidth: 1,
+            borderRadius: 4
+          },
+          {
+            label: '지출',
+            data: Array(12).fill(0),
+            backgroundColor: 'rgba(239, 68, 68, 0.8)',
+            borderColor: '#ef4444',
+            borderWidth: 1,
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw || 0).toLocaleString('ko-KR')}원`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              callback: (value) => {
+                const num = Number(value) || 0;
+                if (num >= 10000) {
+                  return `${(num / 10000).toLocaleString('ko-KR')}만`;
+                }
+                return `${num.toLocaleString('ko-KR')}원`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  updateCharts();
 }
 
 function updateCharts() {
@@ -1777,6 +1864,46 @@ function updateCharts() {
   payMethodChartInstance.data.labels = Object.keys(payTotals);
   payMethodChartInstance.data.datasets[0].data = Object.values(payTotals);
   payMethodChartInstance.update();
+
+  updateAnnualComparisonChart();
+}
+
+function updateAnnualComparisonChart() {
+  if (!annualChartInstance) return;
+
+  const year = state.currentYear;
+  const monthlyIncome = Array(12).fill(0);
+  const monthlyExpense = Array(12).fill(0);
+
+  state.transactions.forEach(tx => {
+    if (!tx.date) return;
+    const [y, m] = tx.date.split('-').map(Number);
+    if (y !== year || m < 1 || m > 12) return;
+    const amt = Number(tx.amount) || 0;
+    if (tx.type === 'income') {
+      monthlyIncome[m - 1] += amt;
+    } else {
+      monthlyExpense[m - 1] += amt;
+    }
+  });
+
+  const yearLabel = document.getElementById('annualChartYearLabel');
+  if (yearLabel) yearLabel.textContent = String(year);
+
+  const totalIncome = monthlyIncome.reduce((sum, v) => sum + v, 0);
+  const totalExpense = monthlyExpense.reduce((sum, v) => sum + v, 0);
+  const netBalance = totalIncome - totalExpense;
+
+  const incomeEl = document.getElementById('annualTotalIncome');
+  const expenseEl = document.getElementById('annualTotalExpense');
+  const balanceEl = document.getElementById('annualNetBalance');
+  if (incomeEl) incomeEl.textContent = `${totalIncome.toLocaleString('ko-KR')} 원`;
+  if (expenseEl) expenseEl.textContent = `${totalExpense.toLocaleString('ko-KR')} 원`;
+  if (balanceEl) balanceEl.textContent = `${netBalance.toLocaleString('ko-KR')} 원`;
+
+  annualChartInstance.data.datasets[0].data = monthlyIncome;
+  annualChartInstance.data.datasets[1].data = monthlyExpense;
+  annualChartInstance.update();
 }
 
 function getCategoryEmoji(cat) {
@@ -2111,7 +2238,7 @@ function renderFixedItemsList() {
 
 function handleAddFixedItem() {
   const title = document.getElementById('fixedTitleInput').value.trim();
-  const amount = parseInt(document.getElementById('fixedAmountInput').value, 10);
+  const amount = parseFormattedAmount(document.getElementById('fixedAmountInput').value);
   const payMethod = document.getElementById('fixedPayMethodSelect').value;
   const category = document.getElementById('fixedCategorySelect').value;
 
@@ -2266,7 +2393,7 @@ function handleAddEventRecord() {
   const type = document.getElementById('eventType').value;
   const name = document.getElementById('eventName').value.trim();
   const relation = document.getElementById('eventRelation').value.trim();
-  const amount = parseInt(document.getElementById('eventAmount').value, 10);
+  const amount = parseFormattedAmount(document.getElementById('eventAmount').value);
 
   if (!date || !name || !amount || amount <= 0) {
     alert('날짜, 이름, 올바른 금액을 입력해 주세요.');
@@ -2304,7 +2431,7 @@ window.editEventRecord = function(id) {
   document.getElementById('editEventType').value = ev.type;
   document.getElementById('editEventName').value = ev.name;
   document.getElementById('editEventRelation').value = ev.relation || '';
-  document.getElementById('editEventAmount').value = ev.amount;
+  document.getElementById('editEventAmount').value = formatAmountInputValue(ev.amount);
 
   document.getElementById('editEventModal').classList.remove('hidden');
 };
@@ -2315,7 +2442,7 @@ function handleSaveEditEvent() {
   const type = document.getElementById('editEventType').value;
   const name = document.getElementById('editEventName').value.trim();
   const relation = document.getElementById('editEventRelation').value.trim();
-  const amount = parseInt(document.getElementById('editEventAmount').value, 10);
+  const amount = parseFormattedAmount(document.getElementById('editEventAmount').value);
 
   if (!id || !date || !name || !amount || amount <= 0) {
     alert('올바른 수정 항목을 입력해 주세요.');

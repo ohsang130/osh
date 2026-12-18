@@ -1124,6 +1124,56 @@ input:focus, select:focus {
   height: 250px;
 }
 
+.annual-chart-card {
+  grid-column: 1 / -1;
+}
+
+.annual-chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.annual-chart-header h4 {
+  margin-bottom: 0;
+  text-align: left;
+}
+
+.annual-chart-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.annual-badge {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+
+.annual-badge.income {
+  background: var(--income-bg);
+  color: var(--income-color);
+}
+
+.annual-badge.expense {
+  background: var(--expense-bg);
+  color: var(--expense-color);
+}
+
+.annual-badge.balance {
+  background: var(--balance-bg);
+  color: var(--balance-color);
+}
+
+.annual-chart-wrapper {
+  height: 300px;
+}
+
 /* Password Lock Screen Overlay Styling */
 .lock-screen-overlay {
   position: fixed;
