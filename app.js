@@ -2002,12 +2002,14 @@ function updateYearlyCategoryComparison() {
   const cats = selectedCompareCategories;
   const palette = ['#5850ec', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#06b6d4'];
 
-  // Aggregate [year][category] and [year][monthIdx] for selected categories
+  // Aggregate [year][category], [year][monthIdx], and [year][category][monthIdx]
   const yearlyTotalsByCat = {};
   const monthlyTotalsByYear = {};
+  const monthlyByYearCat = {};
   years.forEach(y => {
     yearlyTotalsByCat[y] = {};
     monthlyTotalsByYear[y] = Array(12).fill(0);
+    monthlyByYearCat[y] = {};
   });
 
   const selectedSet = new Set(cats);
@@ -2019,6 +2021,10 @@ function updateYearlyCategoryComparison() {
     const amt = Number(tx.amount) || 0;
     yearlyTotalsByCat[y][tx.category] = (yearlyTotalsByCat[y][tx.category] || 0) + amt;
     monthlyTotalsByYear[y][m - 1] += amt;
+    if (!monthlyByYearCat[y][tx.category]) {
+      monthlyByYearCat[y][tx.category] = Array(12).fill(0);
+    }
+    monthlyByYearCat[y][tx.category][m - 1] += amt;
   });
 
   let chartType = 'bar';
@@ -2056,7 +2062,7 @@ function updateYearlyCategoryComparison() {
   }
 
   renderYearlyCategoryChart(chartType, labels, datasets);
-  renderYearlyCategoryTable(years, cats, yearlyTotalsByCat);
+  renderYearlyCategoryTable(years, cats, yearlyTotalsByCat, monthlyTotalsByYear, monthlyByYearCat);
 }
 
 function formatYoYDiffCell(prevVal, lastVal) {
@@ -2075,12 +2081,146 @@ function formatYoYDiffCell(prevVal, lastVal) {
   return `<span class="${cls}">${sign}${diff.toLocaleString('ko-KR')} 원${pctStr}</span>`;
 }
 
-function renderYearlyCategoryTable(years, cats, yearlyTotalsByCat) {
+function formatAmountCell(val) {
+  const cls = val === 0 ? ' class="zero-amount"' : '';
+  return `<td${cls}>${val.toLocaleString('ko-KR')} 원</td>`;
+}
+
+function calcActiveMonthAvg(values) {
+  const active = values.filter(v => v > 0);
+  if (active.length === 0) return 0;
+  const total = active.reduce((sum, v) => sum + v, 0);
+  return Math.round(total / active.length);
+}
+
+function buildMonthlyBreakdownHtml(years, cats, monthlyTotalsByYear, monthlyByYearCat) {
+  if (years.length === 1) {
+    const year = years[0];
+    const showTotalCol = cats.length >= 2;
+    const catHeaders = cats.map(cat => `<th>${getCategoryEmoji(cat)} ${cat}</th>`).join('');
+    const totalHeader = showTotalCol ? '<th>월 합계</th>' : '';
+
+    const rows = Array.from({ length: 12 }, (_, mIdx) => {
+      let monthSum = 0;
+      const catCells = cats.map(cat => {
+        const val = (monthlyByYearCat[year][cat] && monthlyByYearCat[year][cat][mIdx]) || 0;
+        monthSum += val;
+        return formatAmountCell(val);
+      }).join('');
+      const totalCell = showTotalCol ? `<td><b>${monthSum.toLocaleString('ko-KR')} 원</b></td>` : '';
+      return `<tr><td>${mIdx + 1}월</td>${catCells}${totalCell}</tr>`;
+    }).join('');
+
+    const sumCells = cats.map(cat => {
+      const arr = monthlyByYearCat[year][cat] || Array(12).fill(0);
+      const total = arr.reduce((s, v) => s + v, 0);
+      return `<td>${total.toLocaleString('ko-KR')} 원</td>`;
+    }).join('');
+    const grandTotal = monthlyTotalsByYear[year].reduce((s, v) => s + v, 0);
+    const totalSumCell = showTotalCol ? `<td>${grandTotal.toLocaleString('ko-KR')} 원</td>` : '';
+
+    const avgCells = cats.map(cat => {
+      const arr = monthlyByYearCat[year][cat] || Array(12).fill(0);
+      return `<td>${calcActiveMonthAvg(arr).toLocaleString('ko-KR')} 원</td>`;
+    }).join('');
+    const totalAvgCell = showTotalCol
+      ? `<td>${calcActiveMonthAvg(monthlyTotalsByYear[year]).toLocaleString('ko-KR')} 원</td>`
+      : '';
+
+    return `
+      <div class="monthly-detail-section">
+        <div class="monthly-detail-title">📅 ${year}년 월별 상세 금액 (1월 ~ 12월)</div>
+        <div class="yearly-compare-table-wrap" style="margin-top: 0;">
+          <table class="yearly-compare-table">
+            <thead>
+              <tr>
+                <th>월</th>
+                ${catHeaders}
+                ${totalHeader}
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+            <tfoot>
+              <tr>
+                <td>연간 합계</td>
+                ${sumCells}
+                ${totalSumCell}
+              </tr>
+              <tr>
+                <td>지출월 평균</td>
+                ${avgCells}
+                ${totalAvgCell}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  const hasYoY = years.length >= 2;
+  const prevYear = hasYoY ? years[years.length - 2] : null;
+  const lastYear = hasYoY ? years[years.length - 1] : null;
+
+  const yearHeaders = years.map(y => `<th>${y}년 합계</th>`).join('');
+  const yoyHeader = hasYoY ? `<th>전년 대비 (${prevYear}→${lastYear})</th>` : '';
+
+  const rows = Array.from({ length: 12 }, (_, mIdx) => {
+    const yearCells = years.map(y => formatAmountCell(monthlyTotalsByYear[y][mIdx] || 0)).join('');
+    const yoyCell = hasYoY
+      ? `<td>${formatYoYDiffCell(monthlyTotalsByYear[prevYear][mIdx] || 0, monthlyTotalsByYear[lastYear][mIdx] || 0)}</td>`
+      : '';
+    return `<tr><td>${mIdx + 1}월</td>${yearCells}${yoyCell}</tr>`;
+  }).join('');
+
+  const sumCells = years.map(y => {
+    const total = monthlyTotalsByYear[y].reduce((s, v) => s + v, 0);
+    return `<td>${total.toLocaleString('ko-KR')} 원</td>`;
+  }).join('');
+  const sumPrev = hasYoY ? monthlyTotalsByYear[prevYear].reduce((s, v) => s + v, 0) : 0;
+  const sumLast = hasYoY ? monthlyTotalsByYear[lastYear].reduce((s, v) => s + v, 0) : 0;
+  const sumYoYCell = hasYoY ? `<td>${formatYoYDiffCell(sumPrev, sumLast)}</td>` : '';
+
+  const avgCells = years.map(y => `<td>${calcActiveMonthAvg(monthlyTotalsByYear[y]).toLocaleString('ko-KR')} 원</td>`).join('');
+  const avgYoYCell = hasYoY ? '<td>-</td>' : '';
+
+  return `
+    <div class="monthly-detail-section">
+      <div class="monthly-detail-title">📅 연도별 월별 상세 금액 비교 (1월 ~ 12월)</div>
+      <div class="yearly-compare-table-wrap" style="margin-top: 0;">
+        <table class="yearly-compare-table">
+          <thead>
+            <tr>
+              <th>월</th>
+              ${yearHeaders}
+              ${yoyHeader}
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+          <tfoot>
+            <tr>
+              <td>연간 합계</td>
+              ${sumCells}
+              ${sumYoYCell}
+            </tr>
+            <tr>
+              <td>지출월 평균</td>
+              ${avgCells}
+              ${avgYoYCell}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderYearlyCategoryTable(years, cats, yearlyTotalsByCat, monthlyTotalsByYear, monthlyByYearCat) {
   const wrap = document.getElementById('yearlyCategoryTableWrap');
   if (!wrap) return;
 
   if (cats.length === 0) {
-    wrap.innerHTML = '<div class="yearly-empty-msg">위에서 비교할 카테고리를 1개 이상 선택해 주세요.</div>';
+    wrap.innerHTML = '<div class="yearly-compare-table-wrap"><div class="yearly-empty-msg">위에서 비교할 카테고리를 1개 이상 선택해 주세요.</div></div>';
     return;
   }
 
@@ -2124,28 +2264,33 @@ function renderYearlyCategoryTable(years, cats, yearlyTotalsByCat) {
     ? `<td>${formatYoYDiffCell(yearSums[prevYear], yearSums[lastYear])}</td>`
     : '';
 
+  const monthlyHtml = buildMonthlyBreakdownHtml(years, cats, monthlyTotalsByYear, monthlyByYearCat);
+
   wrap.innerHTML = `
-    <table class="yearly-compare-table">
-      <thead>
-        <tr>
-          <th>카테고리</th>
-          ${yearHeaders}
-          ${yoyHeader}
-          <th>누적 합계</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${bodyRows}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td>선택 항목 합계</td>
-          ${footerYearCells}
-          ${footerYoYCell}
-          <td>${grandTotal.toLocaleString('ko-KR')} 원</td>
-        </tr>
-      </tfoot>
-    </table>
+    <div class="yearly-compare-table-wrap">
+      <table class="yearly-compare-table">
+        <thead>
+          <tr>
+            <th>카테고리</th>
+            ${yearHeaders}
+            ${yoyHeader}
+            <th>누적 합계</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRows}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>선택 항목 합계</td>
+            ${footerYearCells}
+            ${footerYoYCell}
+            <td>${grandTotal.toLocaleString('ko-KR')} 원</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    ${monthlyHtml}
   `;
 }
 
