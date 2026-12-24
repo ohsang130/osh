@@ -17,6 +17,18 @@ const db = firebase.database();
 const now = new Date();
 
 // Global State
+const DEFAULT_ROOM_CODE = 'myhouse-main-room';
+const ROOM_CODE_STORAGE_KEY = 'couple_budget_room_code';
+const AUTHOR_STORAGE_KEY = 'couple_budget_author';
+const PAY_TARGETS_STORAGE_KEY = 'couple_budget_pay_targets';
+const AUTHOR_OPTIONS = [
+  { value: '상헌', label: '상헌', icon: '👨' },
+  { value: '소영', label: '소영', icon: '👩' },
+  { value: '공동', label: '공동', icon: '👫' }
+];
+// 기존 DB·localStorage에 남아 있는 카테고리 오타를 읽을 때 자동으로 바로잡는다.
+const CATEGORY_TYPO_MAP = { '여행지금': '여행자금', '상연용돈': '상헌용돈' };
+
 const state = {
   currentYear: now.getFullYear(),
   currentMonth: now.getMonth() + 1,
@@ -27,8 +39,10 @@ const state = {
   activePayFilter: 'ALL',
   activeCategoryFilter: 'ALL',
   activeTypeFilter: 'ALL',
+  activeAuthorFilter: 'ALL',
   searchQuery: '',
-  roomCode: 'myhouse-main-room', // Fixed shared room code so PC and mobile auto-connect!
+  author: '공동',
+  roomCode: DEFAULT_ROOM_CODE,
 
   incomeCategories: ['급여', '추가수입', '기타수입', '보너스', '금융수입', '이월'],
 
@@ -38,9 +52,9 @@ const state = {
   ],
   categories: [
     '식비', '생활비', '관리비', '가스비', '유류비', '하이패스', '상헌교통비',
-    '구독인터넷', '외식', '여행지금', '네일', '미용실',
+    '구독인터넷', '외식', '여행자금', '네일', '미용실',
     '교통비', '운동', '의', '주', '연금', '대출이자',
-    '소영', '의료비', '예비자금', '상연용돈', '소영용돈', '상헌용돈',
+    '소영', '의료비', '예비자금', '소영용돈', '상헌용돈',
     '특수생활비', '보험', '통신비', '동생', '고정비',
     '주택청약', '청년', '투자', '학식', '적금'
   ],
@@ -49,462 +63,17 @@ const state = {
     { title: '아파트 관리비', amount: 240000, payMethod: '통장입금', category: '관리비' },
     { title: '인터넷/통신비', amount: 45000, payMethod: '신한카드', category: '통신비' }
   ],
-  familyEvents: [
-    { id: 'ev-w01', date: '2025-11-30', type: 'received_wedding', name: '최성완', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w02', date: '2025-11-30', type: 'received_wedding', name: '임성환', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w03', date: '2025-11-30', type: 'received_wedding', name: '표창우', relation: '상헌친구', amount: 300000 },
-    { id: 'ev-w04', date: '2025-11-30', type: 'received_wedding', name: '박대호', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w05', date: '2025-11-30', type: 'received_wedding', name: '류미경', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w06', date: '2025-11-30', type: 'received_wedding', name: '정정현', relation: '상헌친구', amount: 150000 },
-    { id: 'ev-w07', date: '2025-11-30', type: 'received_wedding', name: '김진아', relation: '상헌친구', amount: 150000 },
-    { id: 'ev-w08', date: '2025-11-30', type: 'received_wedding', name: '김동하', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w09', date: '2025-11-30', type: 'received_wedding', name: '김대용', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w10', date: '2025-11-30', type: 'received_wedding', name: '박혜진', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w11', date: '2025-11-30', type: 'received_wedding', name: '최진아', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w12', date: '2025-11-30', type: 'received_wedding', name: '이수현', relation: '나행병원', amount: 150000 },
-    { id: 'ev-w13', date: '2025-11-30', type: 'received_wedding', name: '박효선', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w14', date: '2025-11-30', type: 'received_wedding', name: '김완호', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w15', date: '2025-11-30', type: 'received_wedding', name: '정미화', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w16', date: '2025-11-30', type: 'received_wedding', name: '이연향', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w17', date: '2025-11-30', type: 'received_wedding', name: '이유정', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w18', date: '2025-11-30', type: 'received_wedding', name: '정경란', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w19', date: '2025-11-30', type: 'received_wedding', name: '백명길', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w20', date: '2025-11-30', type: 'received_wedding', name: '김영웅', relation: '상헌친구', amount: 100000 },
-    { id: 'ev-w21', date: '2025-11-30', type: 'received_wedding', name: '염철용', relation: '상헌친구', amount: 100000 },
-    { id: 'ev-w22', date: '2025-11-30', type: 'received_wedding', name: '김보민', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w23', date: '2025-11-30', type: 'received_wedding', name: '김수호', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w24', date: '2025-11-30', type: 'received_wedding', name: '심준영부부', relation: '상헌친구', amount: 250000 },
-    { id: 'ev-w25', date: '2025-11-30', type: 'received_wedding', name: '박구봉', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w26', date: '2025-11-30', type: 'received_wedding', name: '이하늘', relation: '나행병원', amount: 150000 },
-    { id: 'ev-w27', date: '2025-11-30', type: 'received_wedding', name: '하정헌', relation: '나행병원', amount: 150000 },
-    { id: 'ev-w28', date: '2025-11-30', type: 'received_wedding', name: '김린아', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w29', date: '2025-11-30', type: 'received_wedding', name: '김대욱', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w30', date: '2025-11-30', type: 'received_wedding', name: '승덕영', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w31', date: '2025-11-30', type: 'received_wedding', name: '김현태', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w32', date: '2025-11-30', type: 'received_wedding', name: '김성민', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w33', date: '2025-11-30', type: 'received_wedding', name: '김태연', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w34', date: '2025-11-30', type: 'received_wedding', name: '권정은', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w35', date: '2025-11-30', type: 'received_wedding', name: '최지윤', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w36', date: '2025-11-30', type: 'received_wedding', name: '전수은', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w37', date: '2025-11-30', type: 'received_wedding', name: '이순남', relation: '나행병원', amount: 50000 },
-    { id: 'ev-w38', date: '2025-11-30', type: 'received_wedding', name: '고영훈', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w39', date: '2025-11-30', type: 'received_wedding', name: '오희진', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w40', date: '2025-11-30', type: 'received_wedding', name: '김태완', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w41', date: '2025-11-30', type: 'received_wedding', name: '온준혁', relation: '상헌친구', amount: 200000 },
-    { id: 'ev-w42', date: '2025-11-30', type: 'received_wedding', name: '변여은', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w43', date: '2025-11-30', type: 'received_wedding', name: '정지영', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w44', date: '2025-11-30', type: 'received_wedding', name: '구하랑', relation: '상헌친구', amount: 100000 },
-    { id: 'ev-w45', date: '2025-11-30', type: 'received_wedding', name: '김다연', relation: '상헌친구', amount: 100000 },
-    { id: 'ev-w46', date: '2025-11-30', type: 'received_wedding', name: '이태한', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w47', date: '2025-11-30', type: 'received_wedding', name: '백선미', relation: '나행병원', amount: 300000 },
-    { id: 'ev-w48', date: '2025-11-30', type: 'received_wedding', name: '김희곤', relation: '상헌친구', amount: 100000 },
-    { id: 'ev-w49', date: '2025-11-30', type: 'received_wedding', name: '성일상', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w50', date: '2025-11-30', type: 'received_wedding', name: '김태일', relation: '나행병원', amount: 100000 },
-    { id: 'ev-w51', date: '2025-11-30', type: 'received_wedding', name: '이현지', relation: '나행병원', amount: 100000 }
-  ],
-  
-  budgets: {
-    '2026-08': {
-      '식비': 300000,
-      '생활비': 200000,
-      '관리비': 240000,
-      '가스비': 10000,
-      '유류비': 70000,
-      '하이패스': 47400,
-      '상헌교통비': 20000
-    }
-  },
-  budgetOrders: {
-    '2026-08': ['식비', '생활비', '관리비', '가스비', '유류비', '하이패스', '상헌교통비']
-  },
-  memos: {},
+  // 경조사는 Firebase에 저장된 실제 기록만 불러온다. (하드코딩 초기 데이터 없음)
+  familyEvents: [],
 
+  budgets: {},
+  budgetOrders: {},
+  memos: {},
+  payTargets: {},
+
+  // 거래 내역도 Firebase(실시간 DB)에서만 불러온다. (하드코딩 샘플 데이터 없음)
   transactions: []
 };
-
-// Initial Master Data (4월, 5월, 6월, 7월 전체 내역 완벽 구비)
-const INITIAL_SAMPLE_DATA = [
-  // ================= 4월 데이터 =================
-  { id: 'm4-1', type: 'income', date: '2026-04-05', amount: 2470000, payMethod: '현금', category: '급여', memo: '4월 급여' },
-  { id: 'm4-2', type: 'income', date: '2026-04-05', amount: 1500000, payMethod: '현금', category: '추가수입', memo: '연차비' },
-  { id: 'm4-3', type: 'income', date: '2026-04-17', amount: 2295190, payMethod: '현금', category: '급여', memo: '4월 급여' },
-  { id: 'm4-4', type: 'income', date: '2026-04-17', amount: 160000, payMethod: '현금', category: '급여', memo: '4월 급여' },
-
-  { id: 'm4-5', type: 'expense', date: '2026-04-01', amount: 8900, payMethod: '동백', category: '학식', memo: '옹헤야' },
-  { id: 'm4-6', type: 'expense', date: '2026-04-02', amount: 6600, payMethod: '동백', category: '학식', memo: '엘브리또' },
-  { id: 'm4-7', type: 'expense', date: '2026-04-06', amount: 16500, payMethod: '동백', category: '학식', memo: '학식' },
-  { id: 'm4-8', type: 'expense', date: '2026-04-10', amount: 400000, payMethod: '동백', category: '미용실', memo: '미용실' },
-  { id: 'm4-9', type: 'expense', date: '2026-04-17', amount: 2300, payMethod: '동백', category: '학식', memo: 'gs' },
-  { id: 'm4-10', type: 'expense', date: '2026-04-21', amount: 12000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'm4-11', type: 'expense', date: '2026-04-24', amount: 15000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'm4-12', type: 'expense', date: '2026-04-27', amount: 16500, payMethod: '동백', category: '학식', memo: '학식' },
-  { id: 'm4-13', type: 'expense', date: '2026-04-29', amount: 3900, payMethod: '동백', category: '학식', memo: '김밥' },
-  { id: 'm4-14', type: 'expense', date: '2026-04-29', amount: 1700, payMethod: '동백', category: '학식', memo: 'gs' },
-  { id: 'm4-15', type: 'expense', date: '2026-04-18', amount: 30000, payMethod: '현금', category: '예비자금', memo: '미역' },
-  { id: 'm4-16', type: 'expense', date: '2026-04-24', amount: 4000, payMethod: '현금', category: '상헌용돈', memo: '텐퍼' },
-  { id: 'm4-17', type: 'expense', date: '2026-04-25', amount: 11200, payMethod: '현금', category: '생활비', memo: '신원약국' },
-
-  { id: 'm4-18', type: 'expense', date: '2026-04-01', amount: 19000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm4-19', type: 'expense', date: '2026-04-02', amount: 23560, payMethod: '신한카드', category: '예비자금', memo: '쿠팡샴푸' },
-  { id: 'm4-20', type: 'expense', date: '2026-04-03', amount: 109540, payMethod: '신한카드', category: '식비', memo: '이마트' },
-  { id: 'm4-21', type: 'expense', date: '2026-04-03', amount: 1000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm4-22', type: 'expense', date: '2026-04-05', amount: 84000, payMethod: '신한카드', category: '여행자금', memo: '유진횟집(남해)' },
-  { id: 'm4-23', type: 'expense', date: '2026-04-05', amount: 1000, payMethod: '신한카드', category: '소영용돈', memo: '엽서' },
-  { id: 'm4-24', type: 'expense', date: '2026-04-05', amount: 1000, payMethod: '신한카드', category: '여행자금', memo: '아이스크림' },
-  { id: 'm4-25', type: 'expense', date: '2026-04-05', amount: 13000, payMethod: '신한카드', category: '여행자금', memo: '카페노량' },
-  { id: 'm4-26', type: 'expense', date: '2026-04-05', amount: 14820, payMethod: '신한카드', category: '식비', memo: '이마트' },
-  { id: 'm4-27', type: 'expense', date: '2026-04-07', amount: 3280, payMethod: '신한카드', category: '식비', memo: '홈플러스' },
-  { id: 'm4-28', type: 'expense', date: '2026-04-09', amount: 5000, payMethod: '신한카드', category: '학식', memo: '지지고' },
-  { id: 'm4-29', type: 'expense', date: '2026-04-11', amount: 5000, payMethod: '신한카드', category: '식비', memo: '닭꼬치' },
-  { id: 'm4-30', type: 'expense', date: '2026-04-12', amount: 19900, payMethod: '신한카드', category: '여행자금', memo: '쿠팡경주월드' },
-  { id: 'm4-31', type: 'expense', date: '2026-04-13', amount: 2000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm4-32', type: 'expense', date: '2026-04-15', amount: 50000, payMethod: '신한카드', category: '운동', memo: '운동' },
-  { id: 'm4-33', type: 'expense', date: '2026-04-18', amount: 76083, payMethod: '신한카드', category: '유류비', memo: '유류비' },
-  { id: 'm4-34', type: 'expense', date: '2026-04-19', amount: 30000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm4-35', type: 'expense', date: '2026-04-19', amount: 4900, payMethod: '신한카드', category: '식비', memo: '베스킨' },
-  { id: 'm4-36', type: 'expense', date: '2026-04-24', amount: 5000, payMethod: '신한카드', category: '학식', memo: '지지고' },
-  { id: 'm4-37', type: 'expense', date: '2026-04-24', amount: 200540, payMethod: '신한카드', category: '관리비', memo: '관리비' },
-  { id: 'm4-38', type: 'expense', date: '2026-04-25', amount: 9000, payMethod: '신한카드', category: '여행자금', memo: '경주월드' },
-  { id: 'm4-39', type: 'expense', date: '2026-04-25', amount: 5000, payMethod: '신한카드', category: '여행자금', memo: '경주월드' },
-  { id: 'm4-40', type: 'expense', date: '2026-04-25', amount: 4490, payMethod: '신한카드', category: '식비', memo: '홈플러스' },
-  { id: 'm4-41', type: 'expense', date: '2026-04-30', amount: 21000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm4-42', type: 'expense', date: '2026-04-30', amount: 9800, payMethod: '신한카드', category: '식비', memo: '베스킨' },
-
-  { id: 'm4-43', type: 'expense', date: '2026-04-01', amount: 4700, payMethod: '오국민(쿠팡)', category: '생활비', memo: '오랄비 왁스 치실' },
-  { id: 'm4-44', type: 'expense', date: '2026-04-01', amount: 6010, payMethod: '오국민(쿠팡)', category: '식비', memo: '치킨스톡' },
-  { id: 'm4-45', type: 'expense', date: '2026-04-01', amount: 4990, payMethod: '오국민(쿠팡)', category: '식비', memo: '츄러스' },
-  { id: 'm4-46', type: 'expense', date: '2026-04-01', amount: 9060, payMethod: '오국민(쿠팡)', category: '생활비', memo: '치약' },
-  { id: 'm4-47', type: 'expense', date: '2026-04-02', amount: 51100, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '케라스타즈헤어팩' },
-  { id: 'm4-48', type: 'expense', date: '2026-04-03', amount: 15800, payMethod: '오국민(쿠팡)', category: '생활비', memo: 'usb' },
-  { id: 'm4-49', type: 'expense', date: '2026-04-04', amount: 6840, payMethod: '오국민(쿠팡)', category: '식비', memo: '토마 치즈' },
-  { id: 'm4-50', type: 'expense', date: '2026-04-04', amount: 2520, payMethod: '오국민(쿠팡)', category: '식비', memo: '갈색설탕' },
-  { id: 'm4-51', type: 'expense', date: '2026-04-04', amount: 5980, payMethod: '오국민(쿠팡)', category: '식비', memo: '감자' },
-  { id: 'm4-52', type: 'expense', date: '2026-04-08', amount: 20350, payMethod: '오국민(쿠팡)', category: '식비', memo: '제주용암수' },
-  { id: 'm4-53', type: 'expense', date: '2026-04-10', amount: 28800, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '마와 36f' },
-  { id: 'm4-54', type: 'expense', date: '2026-04-10', amount: 28000, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '마와 36p' },
-  { id: 'm4-55', type: 'expense', date: '2026-04-10', amount: 32080, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '닥터워터 샤워기' },
-  { id: 'm4-56', type: 'expense', date: '2026-04-12', amount: 19900, payMethod: '오국민(쿠팡)', category: '여행자금', memo: '쿠팡경주월드' },
-  { id: 'm4-57', type: 'expense', date: '2026-04-13', amount: 8900, payMethod: '오국민(쿠팡)', category: '생활비', memo: '화장실매트' },
-  { id: 'm4-58', type: 'expense', date: '2026-04-13', amount: 49750, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '마카리조 허니 새럼' },
-  { id: 'm4-59', type: 'expense', date: '2026-04-18', amount: 20350, payMethod: '오국민(쿠팡)', category: '식비', memo: '제주용암수' },
-  { id: 'm4-60', type: 'expense', date: '2026-04-21', amount: 12320, payMethod: '오국민(쿠팡)', category: '식비', memo: '제주용암수' },
-  { id: 'm4-61', type: 'expense', date: '2026-04-22', amount: 16730, payMethod: '오국민(쿠팡)', category: '식비', memo: '진료토닉' },
-  { id: 'm4-62', type: 'expense', date: '2026-04-24', amount: 6910, payMethod: '오국민(쿠팡)', category: '식비', memo: '메이플시럽' },
-  { id: 'm4-63', type: 'expense', date: '2026-04-24', amount: 1850, payMethod: '오국민(쿠팡)', category: '식비', memo: '라면사리' },
-  { id: 'm4-64', type: 'expense', date: '2026-04-24', amount: 2070, payMethod: '오국민(쿠팡)', category: '식비', memo: '튀김가루' },
-  { id: 'm4-65', type: 'expense', date: '2026-04-24', amount: 3790, payMethod: '오국민(쿠팡)', category: '식비', memo: '빠삐코' },
-  { id: 'm4-66', type: 'expense', date: '2026-04-24', amount: 990, payMethod: '오국민(쿠팡)', category: '식비', memo: '팽이버섯' },
-  { id: 'm4-67', type: 'expense', date: '2026-04-24', amount: 13530, payMethod: '오국민(쿠팡)', category: '식비', memo: '제로사이다' },
-
-  { id: 'm4-68', type: 'expense', date: '2026-04-27', amount: 1290, payMethod: '현대카드', category: '식비', memo: 'gs (삼성)' },
-  { id: 'm4-69', type: 'expense', date: '2026-04-22', amount: 3000, payMethod: '현대카드', category: '생활비', memo: '다이소' },
-  { id: 'm4-70', type: 'expense', date: '2026-04-30', amount: 35100, payMethod: '현대카드', category: '하이패스', memo: '하이패스' },
-  { id: 'm4-71', type: 'expense', date: '2026-04-12', amount: 29700, payMethod: '현대카드', category: '구독인터넷', memo: '구독인터넷' },
-
-  // ================= 5월 데이터 =================
-  { id: 'm5-1', type: 'income', date: '2026-05-04', amount: 2749300, payMethod: '현금', category: '급여', memo: '5월 급여' },
-  { id: 'm5-2', type: 'income', date: '2026-05-04', amount: 300000, payMethod: '현금', category: '추가수입', memo: '상여금' },
-  { id: 'm5-3', type: 'income', date: '2026-05-08', amount: 890000, payMethod: '현금', category: '추가수입', memo: '학생지도비' },
-  { id: 'm5-4', type: 'income', date: '2026-05-15', amount: 2352790, payMethod: '현금', category: '급여', memo: '5월 급여' },
-  { id: 'm5-5', type: 'income', date: '2026-05-15', amount: 160000, payMethod: '현금', category: '급여', memo: '5월 급여' },
-  { id: 'm5-6', type: 'income', date: '2026-05-22', amount: 103770, payMethod: '현금', category: '추가수입', memo: '맞춤형복지비' },
-
-  { id: 'm5-7', type: 'expense', date: '2026-05-04', amount: 7700, payMethod: '동백', category: '학식', memo: '맘스터치' },
-  { id: 'm5-8', type: 'expense', date: '2026-05-06', amount: 3900, payMethod: '동백', category: '학식', memo: '김밥' },
-  { id: 'm5-9', type: 'expense', date: '2026-05-09', amount: 12500, payMethod: '동백', category: '식비', memo: '빨간떡볶이' },
-  { id: 'm5-10', type: 'expense', date: '2026-05-09', amount: 1400, payMethod: '동백', category: '식비', memo: '짱떡볶기' },
-  { id: 'm5-11', type: 'expense', date: '2026-05-10', amount: 26900, payMethod: '동백', category: '식비', memo: '땡겨요치킨' },
-  { id: 'm5-12', type: 'expense', date: '2026-05-11', amount: 8900, payMethod: '동백', category: '학식', memo: '옹헤야' },
-  { id: 'm5-13', type: 'expense', date: '2026-05-18', amount: 12000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'm5-14', type: 'expense', date: '2026-05-26', amount: 5500, payMethod: '동백', category: '학식', memo: '학식' },
-  { id: 'm5-15', type: 'expense', date: '2026-05-26', amount: 15000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'm5-16', type: 'expense', date: '2026-05-28', amount: 6500, payMethod: '동백', category: '학식', memo: '한솥' },
-
-  { id: 'm5-17', type: 'expense', date: '2026-05-10', amount: 7600, payMethod: '오동백', category: '식비', memo: '김밥' },
-  { id: 'm5-18', type: 'expense', date: '2026-05-10', amount: 3050, payMethod: '오동백', category: '식비', memo: '컵라면' },
-  { id: 'm5-19', type: 'expense', date: '2026-05-10', amount: 4200, payMethod: '오동백', category: '식비', memo: '와플' },
-  { id: 'm5-20', type: 'expense', date: '2026-05-17', amount: 18500, payMethod: '오동백', category: '식비', memo: '올드머그' },
-  { id: 'm5-21', type: 'expense', date: '2026-05-18', amount: 6300, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼' },
-  { id: 'm5-22', type: 'expense', date: '2026-05-26', amount: 5500, payMethod: '오동백', category: '학식', memo: '학식' },
-  { id: 'm5-23', type: 'expense', date: '2026-05-26', amount: 65500, payMethod: '오동백', category: '운동', memo: '운동' },
-  { id: 'm5-24', type: 'expense', date: '2026-05-28', amount: 46500, payMethod: '오동백', category: '상헌용돈', memo: '모임' },
-
-  { id: 'm5-25', type: 'expense', date: '2026-04-30', amount: 220100, payMethod: '오국민(쿠팡)', category: '생활비', memo: '에어팟' },
-  { id: 'm5-26', type: 'expense', date: '2026-05-02', amount: 7930, payMethod: '오국민(쿠팡)', category: '생활비', memo: '에어팟케이스' },
-  { id: 'm5-27', type: 'expense', date: '2026-05-10', amount: 14520, payMethod: '오국민(쿠팡)', category: '생활비', memo: '배게커버' },
-  { id: 'm5-28', type: 'expense', date: '2026-05-10', amount: 3500, payMethod: '오국민(쿠팡)', category: '생활비', memo: '쌀씻기스틱' },
-  { id: 'm5-29', type: 'expense', date: '2026-05-10', amount: 11590, payMethod: '오국민(쿠팡)', category: '생활비', memo: '먼지털이' },
-  { id: 'm5-30', type: 'expense', date: '2026-05-16', amount: 9990, payMethod: '오국민(쿠팡)', category: '식비', memo: '계란' },
-  { id: 'm5-31', type: 'expense', date: '2026-05-16', amount: 9660, payMethod: '오국민(쿠팡)', category: '식비', memo: '피자' },
-  { id: 'm5-32', type: 'expense', date: '2026-05-18', amount: 5880, payMethod: '오국민(쿠팡)', category: '생활비', memo: '네일탑코트' },
-  { id: 'm5-33', type: 'expense', date: '2026-05-23', amount: 7960, payMethod: '오국민(쿠팡)', category: '생활비', memo: '위스키밀봉' },
-  { id: 'm5-34', type: 'expense', date: '2026-05-26', amount: 17500, payMethod: '오국민(쿠팡)', category: '생활비', memo: '파스타냄비' },
-  { id: 'm5-35', type: 'expense', date: '2026-05-28', amount: 5970, payMethod: '오국민(쿠팡)', category: '생활비', memo: '밥주걱' },
-  { id: 'm5-36', type: 'expense', date: '2026-05-31', amount: 16210, payMethod: '오국민(쿠팡)', category: '생활비', memo: '코세척' },
-
-  { id: 'm5-37', type: 'expense', date: '2026-05-12', amount: 29700, payMethod: '현대카드', category: '구독인터넷', memo: '구독인터넷' },
-  { id: 'm5-38', type: 'expense', date: '2026-05-12', amount: 25740, payMethod: '현대카드', category: '통신비', memo: '핸드폰' },
-  { id: 'm5-39', type: 'expense', date: '2026-05-12', amount: 1900, payMethod: '현대카드', category: '구독인터넷', memo: '카카오(용량)' },
-  { id: 'm5-40', type: 'expense', date: '2026-05-31', amount: 40000, payMethod: '현대카드', category: '하이패스', memo: '하이패스' },
-
-  { id: 'm5-41', type: 'expense', date: '2026-05-22', amount: 46500, payMethod: '현금', category: '식비', memo: '그린피그 (고유가)' },
-  { id: 'm5-42', type: 'expense', date: '2026-05-23', amount: 15000, payMethod: '현금', category: '식비', memo: '족발 (고유가)' },
-  { id: 'm5-43', type: 'expense', date: '2026-05-23', amount: 19000, payMethod: '현금', category: '식비', memo: '수박 (고유가)' },
-
-  { id: 'm5-44', type: 'expense', date: '2026-05-02', amount: 4700, payMethod: '신한카드', category: '식비', memo: '아이스크림' },
-  { id: 'm5-45', type: 'expense', date: '2026-05-11', amount: 34890, payMethod: '신한카드', category: '통신비', memo: '통신비' },
-  { id: 'm5-46', type: 'expense', date: '2026-05-12', amount: 10000, payMethod: '신한카드', category: '식비', memo: '닭강정' },
-  { id: 'm5-47', type: 'expense', date: '2026-05-14', amount: 2000, payMethod: '신한카드', category: '생활비', memo: '주차' },
-  { id: 'm5-48', type: 'expense', date: '2026-05-15', amount: 27695, payMethod: '신한카드', category: '보험', memo: '삼성' },
-  { id: 'm5-49', type: 'expense', date: '2026-05-15', amount: 68000, payMethod: '신한카드', category: '유류비', memo: '유류비' },
-  { id: 'm5-50', type: 'expense', date: '2026-05-15', amount: 81700, payMethod: '신한카드', category: '예비자금', memo: '이케아' },
-  { id: 'm5-51', type: 'expense', date: '2026-05-15', amount: 4690, payMethod: '신한카드', category: '식비', memo: '이케아빵' },
-  { id: 'm5-52', type: 'expense', date: '2026-05-16', amount: 3000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm5-53', type: 'expense', date: '2026-05-16', amount: 67820, payMethod: '신한카드', category: '식비', memo: '이마트' },
-  { id: 'm5-54', type: 'expense', date: '2026-05-24', amount: 24000, payMethod: '신한카드', category: '여행자금', memo: '순정식당' },
-  { id: 'm5-55', type: 'expense', date: '2026-05-24', amount: 19600, payMethod: '신한카드', category: '여행자금', memo: '아래홀딩스(카페)' },
-  { id: 'm5-56', type: 'expense', date: '2026-05-26', amount: 50000, payMethod: '신한카드', category: '운동', memo: '운동' },
-  { id: 'm5-57', type: 'expense', date: '2026-05-26', amount: 186560, payMethod: '신한카드', category: '관리비', memo: '관리비' },
-  { id: 'm5-58', type: 'expense', date: '2026-05-30', amount: 174000, payMethod: '신한카드', category: '예비자금', memo: '반스' },
-
-  { id: 'm5-59', type: 'expense', date: '2026-05-22', amount: 2700, payMethod: '현금', category: '학식', memo: '던킨 (고유가)' },
-  { id: 'm5-60', type: 'expense', date: '2026-05-29', amount: 5000, payMethod: '현금', category: '학식', memo: '지지고 (고유가)' },
-  { id: 'm5-61', type: 'expense', date: '2026-05-31', amount: 26000, payMethod: '현금', category: '식비', memo: '베라 (상품권)' },
-
-  // ================= 6월 데이터 =================
-  { id: 'm6-1', type: 'income', date: '2026-06-05', amount: 2484720, payMethod: '현금', category: '급여', memo: '5월 급여' },
-  { id: 'm6-2', type: 'income', date: '2026-06-17', amount: 2512790, payMethod: '현금', category: '급여', memo: '6월 급여' },
-
-  { id: 'm6-3', type: 'expense', date: '2026-06-05', amount: 700000, payMethod: '통장입금', category: '적금', memo: '청년 6월' },
-  { id: 'm6-4', type: 'expense', date: '2026-06-29', amount: 100000, payMethod: '통장입금', category: '적금', memo: '투자 6월' },
-
-  { id: 'm6-5', type: 'expense', date: '2026-06-14', amount: 50000, payMethod: '현금', category: '예비자금', memo: '메이축의금' },
-  { id: 'm6-6', type: 'expense', date: '2026-06-18', amount: 69300, payMethod: '현금', category: '여행자금', memo: '워터파크카카오페이' },
-  { id: 'm6-7', type: 'expense', date: '2026-06-18', amount: 40000, payMethod: '현금', category: '소영용돈', memo: '맥날모임' },
-  { id: 'm6-8', type: 'expense', date: '2026-06-19', amount: 19900, payMethod: '네이버포인트', category: '소영용돈', memo: '드래곤이너백 (소영네이버)' },
-  { id: 'm6-9', type: 'expense', date: '2026-06-20', amount: 25000, payMethod: '현금', category: '소영용돈', memo: '성민생일' },
-  { id: 'm6-10', type: 'expense', date: '2026-06-25', amount: 42800, payMethod: '네이버포인트', category: '생활비', memo: '피노 쓰레기통 (소영네이버)' },
-  { id: 'm6-11', type: 'expense', date: '2026-06-30', amount: 8000, payMethod: '현금', category: '교통비', memo: '교통비' },
-
-  { id: 'm6-12', type: 'expense', date: '2026-06-07', amount: 3000, payMethod: '현대카드', category: '식비', memo: '바나나' },
-  { id: 'm6-13', type: 'expense', date: '2026-06-07', amount: 3790, payMethod: '현대카드', category: '식비', memo: '게토레이' },
-  { id: 'm6-14', type: 'expense', date: '2026-06-09', amount: 29700, payMethod: '현대카드', category: '구독인터넷', memo: '구독인터넷' },
-  { id: 'm6-15', type: 'expense', date: '2026-06-09', amount: 1900, payMethod: '현대카드', category: '구독인터넷', memo: '카카오' },
-  { id: 'm6-16', type: 'expense', date: '2026-06-15', amount: 69500, payMethod: '현대카드', category: '유류비', memo: '유류비 (고유가)' },
-  { id: 'm6-17', type: 'expense', date: '2026-06-15', amount: 500, payMethod: '현대카드', category: '유류비', memo: '유류비' },
-  { id: 'm6-18', type: 'expense', date: '2026-06-29', amount: 11500, payMethod: '현대카드', category: '하이패스', memo: '하이패스' },
-
-  { id: 'm6-19', type: 'expense', date: '2026-06-04', amount: 22000, payMethod: '동백', category: '학식', memo: '학식' },
-  { id: 'm6-20', type: 'expense', date: '2026-06-08', amount: 41600, payMethod: '동백', category: '의료비', memo: '진내과' },
-  { id: 'm6-21', type: 'expense', date: '2026-06-08', amount: 4900, payMethod: '동백', category: '의료비', memo: '약국' },
-  { id: 'm6-22', type: 'expense', date: '2026-06-08', amount: 14000, payMethod: '동백', category: '학식', memo: '본죽' },
-  { id: 'm6-23', type: 'expense', date: '2026-06-08', amount: 12000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'm6-24', type: 'expense', date: '2026-06-15', amount: 8500, payMethod: '동백', category: '학식', memo: '곁집' },
-  { id: 'm6-25', type: 'expense', date: '2026-06-16', amount: 4000, payMethod: '동백', category: '의료비', memo: '진내과' },
-  { id: 'm6-26', type: 'expense', date: '2026-06-16', amount: 5450, payMethod: '동백', category: '의료비', memo: '약국' },
-  { id: 'm6-27', type: 'expense', date: '2026-06-17', amount: 6600, payMethod: '동백', category: '학식', memo: '엘부리또' },
-  { id: 'm6-28', type: 'expense', date: '2026-06-20', amount: 15000, payMethod: '동백', category: '소영용돈', memo: '컵오브조이(채영)' },
-  { id: 'm6-29', type: 'expense', date: '2026-06-25', amount: 15000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'm6-30', type: 'expense', date: '2026-06-26', amount: 30000, payMethod: '동백', category: '예비자금', memo: '정음사-제본' },
-  { id: 'm6-31', type: 'expense', date: '2026-06-26', amount: 6300, payMethod: '동백', category: '의료비', memo: '이비인후과' },
-  { id: 'm6-32', type: 'expense', date: '2026-06-26', amount: 4900, payMethod: '동백', category: '의료비', memo: '약국' },
-  { id: 'm6-33', type: 'expense', date: '2026-06-26', amount: 8500, payMethod: '동백', category: '학식', memo: '곁집' },
-  { id: 'm6-34', type: 'expense', date: '2026-06-27', amount: 12200, payMethod: '동백', category: '예비자금', memo: '설빙' },
-  { id: 'm6-35', type: 'expense', date: '2026-06-30', amount: 4700, payMethod: '동백', category: '의료비', memo: '이비인후과' },
-  { id: 'm6-36', type: 'expense', date: '2026-06-30', amount: 7200, payMethod: '동백', category: '의료비', memo: '약국' },
-
-  { id: 'm6-37', type: 'expense', date: '2026-06-01', amount: 7300, payMethod: '신한카드', category: '학식', memo: '맥도날드' },
-  { id: 'm6-38', type: 'expense', date: '2026-06-06', amount: 59000, payMethod: '신한카드', category: '의', memo: 'LYNN' },
-  { id: 'm6-39', type: 'expense', date: '2026-06-06', amount: 38800, payMethod: '신한카드', category: '의', memo: '지오다노(오' },
-  { id: 'm6-40', type: 'expense', date: '2026-06-06', amount: 44500, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm6-41', type: 'expense', date: '2026-06-06', amount: 96270, payMethod: '신한카드', category: '식비', memo: '이마트' },
-  { id: 'm6-42', type: 'expense', date: '2026-06-07', amount: 48140, payMethod: '신한카드', category: '의', memo: '29CM신발' },
-  { id: 'm6-43', type: 'expense', date: '2026-06-07', amount: 42110, payMethod: '신한카드', category: '의', memo: '29CM신발' },
-  { id: 'm6-44', type: 'expense', date: '2026-06-09', amount: 34890, payMethod: '신한카드', category: '통신비', memo: '통신비' },
-  { id: 'm6-45', type: 'expense', date: '2026-06-09', amount: 44550, payMethod: '신한카드', category: '의', memo: '지그재그상의' },
-  { id: 'm6-46', type: 'expense', date: '2026-06-09', amount: 33330, payMethod: '신한카드', category: '의', memo: '29CM상의(오' },
-  { id: 'm6-47', type: 'expense', date: '2026-06-12', amount: 334000, payMethod: '신한카드', category: '주', memo: '사전점검' },
-  { id: 'm6-48', type: 'expense', date: '2026-06-13', amount: 21000, payMethod: '신한카드', category: '식비', memo: '배민 BHC' },
-  { id: 'm6-49', type: 'expense', date: '2026-06-14', amount: 138570, payMethod: '신한카드', category: '식비', memo: '트레이더스' },
-  { id: 'm6-50', type: 'expense', date: '2026-06-15', amount: 27695, payMethod: '신한카드', category: '보험', memo: '삼성화재' },
-  { id: 'm6-51', type: 'expense', date: '2026-06-16', amount: 50000, payMethod: '신한카드', category: '운동', memo: '운동' },
-  { id: 'm6-52', type: 'expense', date: '2026-06-18', amount: 433080, payMethod: '신한카드', category: '의', memo: '드래곤가방' },
-  { id: 'm6-53', type: 'expense', date: '2026-06-20', amount: 3000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm6-54', type: 'expense', date: '2026-06-20', amount: 19800, payMethod: '신한카드', category: '주', memo: '이케아' },
-  { id: 'm6-55', type: 'expense', date: '2026-06-20', amount: 98800, payMethod: '신한카드', category: '주', memo: '이케아' },
-  { id: 'm6-56', type: 'expense', date: '2026-06-21', amount: 7000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm6-57', type: 'expense', date: '2026-06-24', amount: 306603, payMethod: '신한카드', category: '소영', memo: 'ADYEN/숙소' },
-  { id: 'm6-58', type: 'expense', date: '2026-06-25', amount: 195020, payMethod: '신한카드', category: '관리비', memo: '관리비' },
-  { id: 'm6-59', type: 'expense', date: '2026-06-26', amount: 4040, payMethod: '신한카드', category: '가스비', memo: '가스비' },
-  { id: 'm6-60', type: 'expense', date: '2026-06-27', amount: 7670, payMethod: '신한카드', category: '식비', memo: '이마트' },
-  { id: 'm6-61', type: 'expense', date: '2026-06-27', amount: 5000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'm6-62', type: 'expense', date: '2026-06-29', amount: 37000, payMethod: '신한카드', category: '의', memo: '와이셔츠' },
-
-  { id: 'm6-63', type: 'expense', date: '2026-06-04', amount: 15000, payMethod: '신한포인트', category: '식비', memo: '클룹두유' },
-  { id: 'm6-64', type: 'expense', date: '2026-06-10', amount: 5000, payMethod: '현금', category: '학식', memo: '지지고 (고유가)' },
-  { id: 'm6-65', type: 'expense', date: '2026-06-21', amount: 5000, payMethod: '현금', category: '생활비', memo: '다이소 (쿠폰)' },
-  { id: 'm6-66', type: 'expense', date: '2026-06-03', amount: 1220000, payMethod: '현금', category: '소영', memo: '제주현무암' },
-  { id: 'm6-67', type: 'expense', date: '2026-06-04', amount: 60600, payMethod: '네이버포인트', category: '식비', memo: '클룹' },
-
-  { id: 'm6-68', type: 'expense', date: '2026-06-07', amount: 35000, payMethod: '오동백', category: '미용실', memo: '미용실' },
-  { id: 'm6-69', type: 'expense', date: '2026-06-07', amount: 4200, payMethod: '오동백', category: '의료비', memo: '타이레놀' },
-  { id: 'm6-70', type: 'expense', date: '2026-06-18', amount: 4400, payMethod: '오동백', category: '의료비', memo: '약국' },
-  { id: 'm6-71', type: 'expense', date: '2026-06-20', amount: 2000, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼센트' },
-  { id: 'm6-72', type: 'expense', date: '2026-06-22', amount: 6800, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼센트' },
-  { id: 'm6-73', type: 'expense', date: '2026-06-23', amount: 65500, payMethod: '오동백', category: '운동', memo: '운동' },
-  { id: 'm6-74', type: 'expense', date: '2026-06-27', amount: 188000, payMethod: '오동백', category: '예비자금', memo: '육선당(갈비)' },
-
-  { id: 'm6-75', type: 'expense', date: '2026-06-01', amount: 2990, payMethod: '오국민(쿠팡)', category: '생활비', memo: '스퀴지' },
-  { id: 'm6-76', type: 'expense', date: '2026-06-01', amount: 7800, payMethod: '오국민(쿠팡)', category: '생활비', memo: '고무장갑' },
-  { id: 'm6-77', type: 'expense', date: '2026-06-01', amount: 15420, payMethod: '오국민(쿠팡)', category: '식비', memo: '코카콜라제로' },
-  { id: 'm6-78', type: 'expense', date: '2026-06-06', amount: 7890, payMethod: '오국민(쿠팡)', category: '구독인터넷', memo: '쿠팡멤버쉽' },
-  { id: 'm6-79', type: 'expense', date: '2026-06-10', amount: 7380, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '엄마폰케이스' },
-  { id: 'm6-80', type: 'expense', date: '2026-06-10', amount: 18720, payMethod: '오국민(쿠팡)', category: '생활비', memo: '아쿠아세럼' },
-  { id: 'm6-81', type: 'expense', date: '2026-06-16', amount: 5900, payMethod: '오국민(쿠팡)', category: '생활비', memo: '만보기' },
-  { id: 'm6-82', type: 'expense', date: '2026-06-17', amount: 12700, payMethod: '오국민(쿠팡)', category: '식비', memo: '소고기다시다' },
-  { id: 'm6-83', type: 'expense', date: '2026-06-24', amount: 3000, payMethod: '오국민(쿠팡)', category: '생활비', memo: '압축진동' },
-  { id: 'm6-84', type: 'expense', date: '2026-06-24', amount: 78430, payMethod: '오국민(쿠팡)', category: '생활비', memo: '오쿠선풍기' },
-  { id: 'm6-85', type: 'expense', date: '2026-06-25', amount: 9900, payMethod: '오국민(쿠팡)', category: '생활비', memo: '자외선 마스크' },
-  { id: 'm6-86', type: 'expense', date: '2026-06-25', amount: 20650, payMethod: '오국민(쿠팡)', category: '생활비', memo: '가리개' },
-  { id: 'm6-87', type: 'expense', date: '2026-06-25', amount: 44750, payMethod: '오국민(쿠팡)', category: '의', memo: '속옷 3개' },
-
-  { id: 'm6-88', type: 'expense', date: '2026-06-02', amount: 31698, payMethod: '국민카드', category: '생활비', memo: '올리브영' },
-  { id: 'm6-89', type: 'expense', date: '2026-06-04', amount: 31356, payMethod: '국민카드', category: '생활비', memo: '올리브영' },
-  { id: 'm6-90', type: 'expense', date: '2026-06-05', amount: 31041, payMethod: '국민카드', category: '생활비', memo: '올리브영' },
-
-  { id: 'm6-91', type: 'expense', date: '2026-06-01', amount: 67560, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-92', type: 'expense', date: '2026-06-03', amount: 16070, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-93', type: 'expense', date: '2026-06-07', amount: 6990, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-94', type: 'expense', date: '2026-06-07', amount: 39350, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-95', type: 'expense', date: '2026-06-09', amount: 1900, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-96', type: 'expense', date: '2026-06-10', amount: 31100, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-97', type: 'expense', date: '2026-06-13', amount: 31900, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-98', type: 'expense', date: '2026-06-15', amount: 10370, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-99', type: 'expense', date: '2026-06-16', amount: 11430, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-100', type: 'expense', date: '2026-06-16', amount: 14980, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-101', type: 'expense', date: '2026-06-18', amount: 6500, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-102', type: 'expense', date: '2026-06-20', amount: 20960, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-103', type: 'expense', date: '2026-06-20', amount: 24000, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-104', type: 'expense', date: '2026-06-20', amount: 20600, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-105', type: 'expense', date: '2026-06-22', amount: 32850, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-106', type: 'expense', date: '2026-06-24', amount: 24000, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-107', type: 'expense', date: '2026-06-25', amount: 19060, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-108', type: 'expense', date: '2026-06-27', amount: 19500, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-  { id: 'm6-109', type: 'expense', date: '2026-06-27', amount: 18370, payMethod: '오국민(쿠팡)', category: '동생', memo: '동생' },
-
-  { id: 'm6-110', type: 'expense', date: '2026-06-30', amount: 246300, payMethod: '통장입금', category: '대출이자', memo: '대출이자' },
-
-  // ================= 7월 데이터 (최신 수정본 2차) =================
-  // 수입
-  { id: 'j-1', type: 'income', date: '2026-07-03', amount: 2484720, payMethod: '현금', category: '급여', memo: '6월' },
-  { id: 'j-1b', type: 'income', date: '2026-07-17', amount: 3078770, payMethod: '현금', category: '급여', memo: '7월' },
-  { id: 'j-1c', type: 'income', date: '2026-07-17', amount: 160000, payMethod: '현금', category: '급여', memo: '7월' },
-  { id: 'j-2', type: 'income', date: '2026-07-15', amount: 100000, payMethod: '현금', category: '추가수입', memo: '휴가비' },
-  { id: 'j-3', type: 'income', date: '2026-07-22', amount: 75000, payMethod: '현금', category: '추가수입', memo: '소영생일' },
-  { id: 'j-4', type: 'income', date: '2026-07-22', amount: 100000, payMethod: '현금', category: '추가수입', memo: '소영생일' },
-  { id: 'j-5', type: 'income', date: '2026-07-22', amount: 300000, payMethod: '현금', category: '추가수입', memo: '소영생일' },
-
-  // 현금 / 네이버포인트 지출
-  { id: 'j-8', type: 'expense', date: '2026-07-01', amount: 85000, payMethod: '현금', category: '소영용돈', memo: '제주' },
-  { id: 'j-9', type: 'expense', date: '2026-07-09', amount: 20900, payMethod: '네이버포인트', category: '식비', memo: '연세두유 (소영네이버)' },
-  { id: 'j-10', type: 'expense', date: '2026-07-16', amount: 67600, payMethod: '현금', category: '소영용돈', memo: '제주' },
-  { id: 'j-11', type: 'expense', date: '2026-07-23', amount: 10000, payMethod: '현금', category: '학식', memo: '겐로쿠우동' },
-  { id: 'j-12', type: 'expense', date: '2026-07-31', amount: 10000, payMethod: '현금', category: '학식', memo: '동동국밥' },
-
-  // 신한카드 및 고유가 지출
-  { id: 'j-13', type: 'expense', date: '2026-07-02', amount: 4000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-14', type: 'expense', date: '2026-07-02', amount: 4000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-15', type: 'expense', date: '2026-07-03', amount: 10000, payMethod: '신한카드', category: '학식', memo: '노브랜드 (고유가)' },
-  { id: 'j-16', type: 'expense', date: '2026-07-04', amount: 6500, payMethod: '신한카드', category: '소영용돈', memo: '공차' },
-  { id: 'j-17', type: 'expense', date: '2026-07-05', amount: 13250, payMethod: '신한카드', category: '소영용돈', memo: '파리바게뜨제주' },
-  { id: 'j-18', type: 'expense', date: '2026-07-10', amount: 1000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-19', type: 'expense', date: '2026-07-10', amount: 5000, payMethod: '신한카드', category: '소영', memo: '락휴(양지) (고유가)' },
-  { id: 'j-20', type: 'expense', date: '2026-07-11', amount: 40600, payMethod: '신한카드', category: '의료비', memo: '마리아의원' },
-  { id: 'j-21', type: 'expense', date: '2026-07-11', amount: 132300, payMethod: '신한카드', category: '의료비', memo: '마리아의원' },
-  { id: 'j-22', type: 'expense', date: '2026-07-11', amount: 0, payMethod: '신한카드', category: '특수생활비', memo: '에어컨' },
-  { id: 'j-23', type: 'expense', date: '2026-07-12', amount: 9720, payMethod: '신한카드', category: '식비', memo: '이마트' },
-  { id: 'j-24', type: 'expense', date: '2026-07-13', amount: 5000, payMethod: '신한카드', category: '학식', memo: '지지고 (고유가)' },
-  { id: 'j-25', type: 'expense', date: '2026-07-13', amount: 30000, payMethod: '신한카드', category: '유류비', memo: '유류비 (고유가)' },
-  { id: 'j-26', type: 'expense', date: '2026-07-15', amount: 27695, payMethod: '신한카드', category: '보험', memo: '삼성화재' },
-  { id: 'j-27', type: 'expense', date: '2026-07-15', amount: 1000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-28', type: 'expense', date: '2026-07-15', amount: 9000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-29', type: 'expense', date: '2026-07-15', amount: 50000, payMethod: '신한카드', category: '운동', memo: '운동' },
-  { id: 'j-30', type: 'expense', date: '2026-07-17', amount: 7000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-31', type: 'expense', date: '2026-07-17', amount: 1000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-32', type: 'expense', date: '2026-07-17', amount: 30200, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-33', type: 'expense', date: '2026-07-19', amount: 17000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-34', type: 'expense', date: '2026-07-19', amount: 7000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-35', type: 'expense', date: '2026-07-19', amount: 990, payMethod: '신한카드', category: '생활비', memo: '이마트' },
-  { id: 'j-36a', type: 'expense', date: '2026-07-22', amount: 48700, payMethod: '신한카드', category: '유류비', memo: '주유' },
-  { id: 'j-36b', type: 'expense', date: '2026-07-22', amount: 17300, payMethod: '신한카드', category: '유류비', memo: '주유 (고유가)' },
-  { id: 'j-37', type: 'expense', date: '2026-07-22', amount: 40000, payMethod: '신한카드', category: '생활비', memo: '속옷' },
-  { id: 'j-38', type: 'expense', date: '2026-07-22', amount: 4200, payMethod: '신한카드', category: '생활비', memo: '주차' },
-  { id: 'j-39', type: 'expense', date: '2026-07-22', amount: 2000, payMethod: '신한카드', category: '생활비', memo: '박물관주차' },
-  { id: 'j-40', type: 'expense', date: '2026-07-22', amount: 1000, payMethod: '신한카드', category: '생활비', memo: '빙수주차 (고유가)' },
-  { id: 'j-41', type: 'expense', date: '2026-07-22', amount: 6000, payMethod: '신한카드', category: '생활비', memo: '다이소' },
-  { id: 'j-42', type: 'expense', date: '2026-07-22', amount: 1500, payMethod: '신한카드', category: '생활비', memo: '이케아' },
-  { id: 'j-43', type: 'expense', date: '2026-07-22', amount: 4000, payMethod: '신한카드', category: '생활비', memo: '사진' },
-  { id: 'j-44', type: 'expense', date: '2026-07-23', amount: 4600, payMethod: '신한카드', category: '소영', memo: '기차' },
-  { id: 'j-45', type: 'expense', date: '2026-07-23', amount: 14800, payMethod: '신한카드', category: '소영', memo: '기차' },
-  { id: 'j-46', type: 'expense', date: '2026-07-24', amount: 5000, payMethod: '신한카드', category: '학식', memo: '지지고 (고유가)' },
-  { id: 'j-47', type: 'expense', date: '2026-07-25', amount: 5900, payMethod: '신한카드', category: '소영', memo: '카페이얼즈' },
-  { id: 'j-48', type: 'expense', date: '2026-07-27', amount: 180110, payMethod: '신한카드', category: '관리비', memo: '관리비' },
-
-  // 동백 카드 내역
-  { id: 'j-49', type: 'expense', date: '2026-07-01', amount: 5500, payMethod: '동백', category: '학식', memo: '학식' },
-  { id: 'j-50', type: 'expense', date: '2026-07-03', amount: 12000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'j-51', type: 'expense', date: '2026-07-07', amount: 4000, payMethod: '동백', category: '의료비', memo: '진내과' },
-  { id: 'j-52', type: 'expense', date: '2026-07-07', amount: 7950, payMethod: '동백', category: '의료비', memo: '약국' },
-  { id: 'j-53', type: 'expense', date: '2026-07-07', amount: 9000, payMethod: '동백', category: '학식', memo: '곁집' },
-  { id: 'j-54', type: 'expense', date: '2026-07-08', amount: 10000, payMethod: '동백', category: '학식', memo: '역전우동' },
-  { id: 'j-55', type: 'expense', date: '2026-07-09', amount: 11000, payMethod: '동백', category: '학식', memo: '학식' },
-  { id: 'j-56', type: 'expense', date: '2026-07-10', amount: 56000, payMethod: '동백', category: '소영', memo: '연막창(양지)' },
-  { id: 'j-57', type: 'expense', date: '2026-07-11', amount: 21900, payMethod: '동백', category: '식비', memo: '식비' },
-  { id: 'j-58', type: 'expense', date: '2026-07-14', amount: 9000, payMethod: '동백', category: '학식', memo: '곁집' },
-  { id: 'j-59', type: 'expense', date: '2026-07-15', amount: 5000, payMethod: '동백', category: '학식', memo: '신전' },
-  { id: 'j-60', type: 'expense', date: '2026-07-27', amount: 9000, payMethod: '동백', category: '학식', memo: '곁집' },
-  { id: 'j-61', type: 'expense', date: '2026-07-28', amount: 15000, payMethod: '동백', category: '네일', memo: '네일' },
-  { id: 'j-62', type: 'expense', date: '2026-07-29', amount: 12000, payMethod: '동백', category: '네일', memo: '네일' },
-
-  // 오동백 카드 내역
-  { id: 'j-63', type: 'expense', date: '2026-07-01', amount: 2000, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼' },
-  { id: 'j-64', type: 'expense', date: '2026-07-02', amount: 20000, payMethod: '오동백', category: '식비', memo: '아몬드치킨' },
-  { id: 'j-65', type: 'expense', date: '2026-07-04', amount: 41000, payMethod: '오동백', category: '상헌용돈', memo: '계이팅(비버)' },
-  { id: 'j-66', type: 'expense', date: '2026-07-06', amount: 28000, payMethod: '오동백', category: '식비', memo: '가야밀면' },
-  { id: 'j-67', type: 'expense', date: '2026-07-06', amount: 5000, payMethod: '오동백', category: '의료비', memo: '약국' },
-  { id: 'j-68', type: 'expense', date: '2026-07-08', amount: 5400, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼센트' },
-  { id: 'j-69', type: 'expense', date: '2026-07-11', amount: 5400, payMethod: '오동백', category: '식비', memo: '아이스크림' },
-  { id: 'j-70', type: 'expense', date: '2026-07-13', amount: 4000, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼센트' },
-  { id: 'j-71', type: 'expense', date: '2026-07-22', amount: 52000, payMethod: '오동백', category: '식비', memo: '그라치에' },
-  { id: 'j-72', type: 'expense', date: '2026-07-23', amount: 65500, payMethod: '오동백', category: '운동', memo: '수영' },
-  { id: 'j-73', type: 'expense', date: '2026-07-24', amount: 5400, payMethod: '오동백', category: '상헌용돈', memo: '텐퍼센트' },
-
-  // 오국민(쿠팡) 내역
-  { id: 'j-75', type: 'expense', date: '2026-07-03', amount: 5900, payMethod: '오국민(쿠팡)', category: '생활비', memo: '실내슬리퍼' },
-  { id: 'j-76', type: 'expense', date: '2026-07-10', amount: 14170, payMethod: '오국민(쿠팡)', category: '생활비', memo: '생수' },
-  { id: 'j-77', type: 'expense', date: '2026-07-10', amount: 15790, payMethod: '오국민(쿠팡)', category: '생활비', memo: '어묵/호박/참치마요' },
-  { id: 'j-78', type: 'expense', date: '2026-07-12', amount: 5730, payMethod: '오국민(쿠팡)', category: '생활비', memo: '강아지브러쉬' },
-  { id: 'j-79', type: 'expense', date: '2026-07-14', amount: 14450, payMethod: '오국민(쿠팡)', category: '생활비', memo: '어그정리' },
-  { id: 'j-80', type: 'expense', date: '2026-07-15', amount: 9300, payMethod: '오국민(쿠팡)', category: '생활비', memo: '껌' },
-  { id: 'j-81', type: 'expense', date: '2026-07-21', amount: 69000, payMethod: '오국민(쿠팡)', category: '생활비', memo: '선풍기' },
-  { id: 'j-82', type: 'expense', date: '2026-07-23', amount: 12840, payMethod: '오국민(쿠팡)', category: '생활비', memo: '사이다' },
-  { id: 'j-83', type: 'expense', date: '2026-07-25', amount: 30420, payMethod: '오국민(쿠팡)', category: '생활비', memo: '바지걸이' },
-  { id: 'j-84', type: 'expense', date: '2026-07-27', amount: 66730, payMethod: '오국민(쿠팡)', category: '예비자금', memo: '아기비대' },
-  { id: 'j-85', type: 'expense', date: '2026-07-27', amount: 15950, payMethod: '오국민(쿠팡)', category: '식비', memo: '당면' },
-  { id: 'j-86', type: 'expense', date: '2026-07-06', amount: 7890, payMethod: '오국민(쿠팡)', category: '구독인터넷', memo: '쿠팡멤버쉽' },
-  { id: 'j-87', type: 'expense', date: '2026-07-29', amount: 35250, payMethod: '오국민(쿠팡)', category: '생활비', memo: '브라' },
-  { id: 'j-88', type: 'expense', date: '2026-07-29', amount: 7200, payMethod: '오국민(쿠팡)', category: '생활비', memo: '3구멀티탭' },
-  { id: 'j-89', type: 'expense', date: '2026-07-30', amount: 15420, payMethod: '오국민(쿠팡)', category: '생활비', memo: '락앤락 도자기' },
-  { id: 'j-90', type: 'expense', date: '2026-07-30', amount: 5900, payMethod: '오국민(쿠팡)', category: '생활비', memo: '내성발톱방지' },
-  { id: 'j-91', type: 'expense', date: '2026-07-30', amount: 7260, payMethod: '오국민(쿠팡)', category: '생활비', memo: '내성발톱방지' },
-
-  // 현대카드 내역
-  { id: 'j-92', type: 'expense', date: '2026-07-09', amount: 29700, payMethod: '현대카드', category: '구독인터넷', memo: '구독인터넷' },
-  { id: 'j-93', type: 'expense', date: '2026-07-09', amount: 1900, payMethod: '현대카드', category: '구독인터넷', memo: '카카오' },
-  { id: 'j-94', type: 'expense', date: '2026-07-09', amount: 48740, payMethod: '현대카드', category: '통신비', memo: '통신비' },
-  { id: 'j-95', type: 'expense', date: '2026-07-09', amount: 790, payMethod: '현대카드', category: '생활비', memo: '무' },
-  { id: 'j-96', type: 'expense', date: '2026-07-30', amount: 23200, payMethod: '현대카드', category: '하이패스', memo: '하이패스' }
-];
 
 let categoryChartInstance = null;
 let payMethodChartInstance = null;
@@ -573,32 +142,222 @@ document.addEventListener('DOMContentLoaded', () => {
   initCharts();
 });
 
+function escapeHtml(val) {
+  return String(val ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function sanitizeRoomCode(raw) {
+  return String(raw ?? '').trim().replace(/[.#$\[\]\/\s]+/g, '-').slice(0, 80);
+}
+
+function getRoomCodeFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return sanitizeRoomCode(params.get('room') || '');
+  } catch (err) {
+    return '';
+  }
+}
+
+// 공유방 코드 결정 순서: URL ?room=... → localStorage('couple_budget_room_code') → 'myhouse-main-room'
+function resolveRoomCode() {
+  const urlCode = getRoomCodeFromUrl();
+  if (urlCode) {
+    try { localStorage.setItem(ROOM_CODE_STORAGE_KEY, urlCode); } catch (err) {}
+    return urlCode;
+  }
+  let saved = '';
+  try { saved = sanitizeRoomCode(localStorage.getItem(ROOM_CODE_STORAGE_KEY) || ''); } catch (err) {}
+  return saved || DEFAULT_ROOM_CODE;
+}
+
+function normalizeCategoryName(cat) {
+  if (cat === undefined || cat === null) return cat;
+  const name = String(cat);
+  return CATEGORY_TYPO_MAP[name] || name;
+}
+
+// RTDB는 배열을 숫자 키 객체로 저장하므로 배열/객체 맵 어느 쪽으로 읽혀도 안전하게 목록으로 바꾼다.
+function toList(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.filter(item => item !== null && item !== undefined);
+  if (typeof raw === 'object') {
+    return Object.keys(raw)
+      .sort((a, b) => {
+        const na = Number(a), nb = Number(b);
+        if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+        return String(a).localeCompare(String(b));
+      })
+      .map(key => raw[key])
+      .filter(item => item !== null && item !== undefined);
+  }
+  return [];
+}
+
+function normalizeStringList(list) {
+  const result = [];
+  const seen = new Set();
+  toList(list).forEach(item => {
+    if (item === undefined || item === null) return;
+    const raw = typeof item === 'string' ? item : (item.name || item.label || '');
+    const name = String(raw).trim();
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    result.push(name);
+  });
+  return result;
+}
+
+function normalizeCategoryList(list) {
+  const result = [];
+  const seen = new Set();
+  toList(list).forEach(item => {
+    if (item === undefined || item === null) return;
+    const raw = typeof item === 'string' ? item : (item.name || item.label || '');
+    const name = normalizeCategoryName(String(raw).trim());
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    result.push(name);
+  });
+  return result;
+}
+
+function rawEntries(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map((item, idx) => [String(idx), item]);
+  if (typeof raw === 'object') return Object.keys(raw).map(key => [key, raw[key]]);
+  return [];
+}
+
+function normalizeTransactionList(raw) {
+  const list = [];
+  const seen = new Set();
+  rawEntries(raw).forEach(([key, item], idx) => {
+    if (!item || typeof item !== 'object') return;
+    let id = (item.id !== undefined && item.id !== null && String(item.id).trim() !== '')
+      ? String(item.id)
+      : (Array.isArray(raw) ? `tx-legacy-${idx}` : String(key));
+    if (seen.has(id)) id = `${id}-${idx}`;
+    seen.add(id);
+    const tx = {
+      ...item,
+      id,
+      type: item.type === 'income' ? 'income' : 'expense',
+      date: item.date || '',
+      amount: Number(item.amount) || 0,
+      payMethod: item.payMethod || '',
+      category: normalizeCategoryName(item.category || ''),
+      memo: item.memo || ''
+    };
+    if (tx.author) tx.author = String(tx.author);
+    list.push(tx);
+  });
+  return list;
+}
+
+function normalizeFamilyEventList(raw) {
+  const list = [];
+  const seen = new Set();
+  rawEntries(raw).forEach(([key, item], idx) => {
+    if (!item || typeof item !== 'object') return;
+    let id = (item.id !== undefined && item.id !== null && String(item.id).trim() !== '')
+      ? String(item.id)
+      : (Array.isArray(raw) ? `ev-legacy-${idx}` : String(key));
+    if (seen.has(id)) id = `${id}-${idx}`;
+    seen.add(id);
+    list.push({
+      ...item,
+      id,
+      date: item.date || '',
+      type: item.type || 'other',
+      name: item.name || '',
+      relation: item.relation || '',
+      amount: Number(item.amount) || 0
+    });
+  });
+  return list;
+}
+
+function normalizeBudgets(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const result = {};
+  Object.keys(raw).forEach(monthKey => {
+    const monthVal = raw[monthKey];
+    if (!monthVal || typeof monthVal !== 'object') return;
+    const monthObj = {};
+    Object.keys(monthVal).forEach(cat => {
+      const fixedCat = normalizeCategoryName(cat);
+      const val = Number(monthVal[cat]) || 0;
+      if (Object.prototype.hasOwnProperty.call(monthObj, fixedCat)) {
+        monthObj[fixedCat] = Math.max(monthObj[fixedCat], val);
+      } else {
+        monthObj[fixedCat] = val;
+      }
+    });
+    result[monthKey] = monthObj;
+  });
+  return result;
+}
+
+function normalizeBudgetOrders(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const result = {};
+  Object.keys(raw).forEach(monthKey => {
+    const fixed = [];
+    const seen = new Set();
+    toList(raw[monthKey]).forEach(cat => {
+      const name = normalizeCategoryName(String(cat));
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      fixed.push(name);
+    });
+    result[monthKey] = fixed;
+  });
+  return result;
+}
+
+function normalizePayTargets(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const result = {};
+  Object.keys(raw).forEach(pm => {
+    const amount = Number(raw[pm]) || 0;
+    if (amount > 0) result[pm] = amount;
+  });
+  return result;
+}
+
 function loadStoredData() {
   const today = new Date();
   state.currentYear = today.getFullYear();
   state.currentMonth = today.getMonth() + 1;
 
-  // Always enforce the shared room code 'myhouse-main-room'
-  state.roomCode = 'myhouse-main-room';
-  
-  // Guarantee master transactions are immediately populated
-  state.transactions = INITIAL_SAMPLE_DATA;
-  
+  // 공유방 코드: ?room=... → localStorage → 기본 'myhouse-main-room'
+  state.roomCode = resolveRoomCode();
+
+  // 거래 내역·경조사는 Firebase에서 불러오기 전까지 비어 있다. (하드코딩 샘플 없음)
+  state.transactions = [];
+  state.familyEvents = [];
+
+  const savedAuthor = localStorage.getItem(AUTHOR_STORAGE_KEY);
+  state.author = AUTHOR_OPTIONS.some(o => o.value === savedAuthor) ? savedAuthor : '공동';
+
   const savedPay = localStorage.getItem('couple_budget_pay_methods');
-  if (savedPay) state.payMethods = JSON.parse(savedPay);
+  if (savedPay) { try { state.payMethods = normalizeStringList(JSON.parse(savedPay)); } catch (err) {} }
 
   const savedCat = localStorage.getItem('couple_budget_categories');
-  if (savedCat) state.categories = JSON.parse(savedCat);
+  if (savedCat) { try { state.categories = normalizeCategoryList(JSON.parse(savedCat)); } catch (err) {} }
 
   const savedIncomeCat = localStorage.getItem('couple_budget_income_categories');
-  if (savedIncomeCat) state.incomeCategories = JSON.parse(savedIncomeCat);
+  if (savedIncomeCat) { try { state.incomeCategories = normalizeCategoryList(JSON.parse(savedIncomeCat)); } catch (err) {} }
 
   const savedBudgets = localStorage.getItem('couple_budget_budgets');
-  if (savedBudgets) state.budgets = JSON.parse(savedBudgets);
+  if (savedBudgets) { try { state.budgets = normalizeBudgets(JSON.parse(savedBudgets)); } catch (err) {} }
 
   const savedBudgetOrders = localStorage.getItem('couple_budget_budget_orders');
-  if (savedBudgetOrders) state.budgetOrders = JSON.parse(savedBudgetOrders);
-  else if (!state.budgetOrders) state.budgetOrders = {};
+  if (savedBudgetOrders) { try { state.budgetOrders = normalizeBudgetOrders(JSON.parse(savedBudgetOrders)); } catch (err) {} }
+
+  const savedPayTargets = localStorage.getItem(PAY_TARGETS_STORAGE_KEY);
+  if (savedPayTargets) { try { state.payTargets = normalizePayTargets(JSON.parse(savedPayTargets)); } catch (err) {} }
 
   const currentTheme = localStorage.getItem('couple_budget_theme') || 'light';
   document.documentElement.setAttribute('data-theme', currentTheme);
@@ -617,50 +376,160 @@ function initFirebaseSync() {
 
   roomRef = db.ref('rooms/' + state.roomCode);
 
+  const statusEl = document.getElementById('firebaseStatusText');
+  if (statusEl) statusEl.textContent = '연결 중...';
+
   // Listen to realtime updates on this couple room
   roomRef.on('value', (snapshot) => {
-    const val = snapshot.val();
-    if (val && val.transactions && Array.isArray(val.transactions) && val.transactions.length > 0) {
-      const serverIds = new Set(val.transactions.map(t => t.id));
-      const missingMaster = INITIAL_SAMPLE_DATA.filter(m => !serverIds.has(m.id));
-      state.transactions = [...val.transactions, ...missingMaster];
-    } else {
-      state.transactions = INITIAL_SAMPLE_DATA;
+    const val = snapshot.val() || {};
+
+    // 서버 데이터를 그대로 신뢰한다. (기본 샘플/초기 경조사를 강제로 다시 병합하지 않음 → 삭제한 내역 부활 버그 제거)
+    state.transactions = normalizeTransactionList(val.transactions);
+    state.familyEvents = normalizeFamilyEventList(val.familyEvents);
+
+    if (val.budgets) state.budgets = normalizeBudgets(val.budgets);
+    if (val.budgetOrders) state.budgetOrders = normalizeBudgetOrders(val.budgetOrders);
+    if (val.payMethods) state.payMethods = normalizeStringList(val.payMethods);
+    if (val.categories) state.categories = normalizeCategoryList(val.categories);
+    if (val.incomeCategories) state.incomeCategories = normalizeCategoryList(val.incomeCategories);
+    if (val.fixedExpenses) state.fixedExpenses = toList(val.fixedExpenses);
+    if (val.memos) state.memos = val.memos;
+    if (val.payTargets) {
+      state.payTargets = normalizePayTargets(val.payTargets);
+      try { localStorage.setItem(PAY_TARGETS_STORAGE_KEY, JSON.stringify(state.payTargets)); } catch (err) {}
     }
-    
-    if (val && val.budgets) state.budgets = val.budgets;
-    if (val && val.budgetOrders) state.budgetOrders = val.budgetOrders;
-    if (val && val.payMethods) state.payMethods = val.payMethods;
-    if (val && val.categories) state.categories = val.categories;
-    if (val && val.incomeCategories) state.incomeCategories = val.incomeCategories;
-    if (val && val.fixedExpenses) state.fixedExpenses = val.fixedExpenses;
-    if (val && val.familyEvents && Array.isArray(val.familyEvents) && val.familyEvents.length > 0) {
-      const serverEvIds = new Set(val.familyEvents.map(e => e.id));
-      const defaultEvList = state.familyEvents || [];
-      const missingMasterEv = defaultEvList.filter(m => !serverEvIds.has(m.id));
-      state.familyEvents = [...val.familyEvents, ...missingMasterEv];
-    }
-    if (val && val.memos) state.memos = val.memos;
+
+    if (statusEl) statusEl.textContent = '실시간 연결됨';
 
     renderApp();
+  }, (error) => {
+    console.error('Firebase sync error:', error);
+    if (statusEl) statusEl.textContent = '연결 오류';
   });
 }
 
-function pushDataToFirebase() {
-  if (roomRef) {
-    roomRef.set({
-      transactions: state.transactions,
-      budgets: state.budgets,
-      budgetOrders: state.budgetOrders || {},
-      payMethods: state.payMethods,
-      categories: state.categories,
-      incomeCategories: state.incomeCategories,
-      fixedExpenses: state.fixedExpenses,
-      familyEvents: state.familyEvents,
-      memos: state.memos,
-      lastUpdated: Date.now()
-    });
+// ==========================================
+// Firebase 부분 저장 도우미 (동시 입력 덮어쓰기 방지)
+//   - 전체 roomRef.set()을 쓰지 않고 변경된 경로만 update()/transaction()/set() 한다.
+//   - transactions / familyEvents / fixedExpenses 는 기존 배열 구조를 유지하며 transaction()으로 서버 최신값에 안전 병합.
+//   - budgets / budgetOrders / memos 는 월(monthKey) 단위로만 저장한다.
+// ==========================================
+function logFirebaseError(label) {
+  return (error) => console.error(`[Firebase] ${label} 실패:`, error);
+}
+
+function fbUpdate(paths) {
+  if (!roomRef) return Promise.resolve();
+  const payload = Object.assign({}, paths, { lastUpdated: Date.now() });
+  return roomRef.update(payload).catch(logFirebaseError('update'));
+}
+
+function fbUpsertTransaction(tx) {
+  if (!roomRef || !tx) return Promise.resolve();
+  return roomRef.child('transactions').transaction((current) => {
+    const list = normalizeTransactionList(current);
+    const idx = list.findIndex(t => String(t.id) === String(tx.id));
+    if (idx >= 0) list[idx] = tx; else list.push(tx);
+    return list;
+  }).catch(logFirebaseError('transaction upsert'));
+}
+
+function fbDeleteTransaction(id) {
+  if (!roomRef) return Promise.resolve();
+  return roomRef.child('transactions').transaction((current) => {
+    const list = normalizeTransactionList(current).filter(t => String(t.id) !== String(id));
+    return list.length ? list : null;
+  }).catch(logFirebaseError('transaction delete'));
+}
+
+function fbSaveBudgetMonth(monthKey, budgetObj, orderArr) {
+  if (!roomRef) return Promise.resolve();
+  const paths = {};
+  paths[`budgets/${monthKey}`] = budgetObj && Object.keys(budgetObj).length ? budgetObj : null;
+  if (orderArr) paths[`budgetOrders/${monthKey}`] = orderArr.length ? orderArr : null;
+  return fbUpdate(paths);
+}
+
+function fbSaveMemoMonth(monthKey, memoObj) {
+  if (!roomRef) return Promise.resolve();
+  return roomRef.child('memos/' + monthKey).set(memoObj).catch(logFirebaseError('memo save'));
+}
+
+function fbSaveTagList(listName, list) {
+  if (!roomRef) return Promise.resolve();
+  return roomRef.child(listName).set(Array.isArray(list) ? list : []).catch(logFirebaseError('tag list save'));
+}
+
+function fbAddFixedExpense(item) {
+  if (!roomRef || !item) return Promise.resolve();
+  return roomRef.child('fixedExpenses').transaction((current) => {
+    const list = toList(current).filter(v => v && typeof v === 'object').map(v => ({ ...v }));
+    list.push(item);
+    return list;
+  }).catch(logFirebaseError('fixedExpense add'));
+}
+
+function fbDeleteFixedExpense(target) {
+  if (!roomRef || !target) return Promise.resolve();
+  const same = (a, b) => a && b
+    && String(a.title || '') === String(b.title || '')
+    && Number(a.amount) === Number(b.amount)
+    && String(a.payMethod || '') === String(b.payMethod || '')
+    && String(a.category || '') === String(b.category || '');
+  return roomRef.child('fixedExpenses').transaction((current) => {
+    const list = toList(current).filter(v => v && typeof v === 'object').map(v => ({ ...v }));
+    const idx = list.findIndex(v => same(v, target));
+    if (idx >= 0) list.splice(idx, 1);
+    return list.length ? list : null;
+  }).catch(logFirebaseError('fixedExpense delete'));
+}
+
+function fbUpsertFamilyEvent(ev) {
+  if (!roomRef || !ev) return Promise.resolve();
+  return roomRef.child('familyEvents').transaction((current) => {
+    const list = normalizeFamilyEventList(current);
+    const idx = list.findIndex(e => String(e.id) === String(ev.id));
+    if (idx >= 0) list[idx] = ev; else list.push(ev);
+    return list;
+  }).catch(logFirebaseError('familyEvent upsert'));
+}
+
+function fbDeleteFamilyEvent(id) {
+  if (!roomRef) return Promise.resolve();
+  return roomRef.child('familyEvents').transaction((current) => {
+    const list = normalizeFamilyEventList(current).filter(e => String(e.id) !== String(id));
+    return list.length ? list : null;
+  }).catch(logFirebaseError('familyEvent delete'));
+}
+
+function fbSavePayTargets() {
+  const cleaned = normalizePayTargets(state.payTargets);
+  state.payTargets = cleaned;
+  try { localStorage.setItem(PAY_TARGETS_STORAGE_KEY, JSON.stringify(cleaned)); } catch (err) {}
+  if (!roomRef) return Promise.resolve();
+  return roomRef.child('payTargets').set(Object.keys(cleaned).length ? cleaned : null).catch(logFirebaseError('payTargets save'));
+}
+
+function fbApplyBackup(data) {
+  if (!roomRef || !data) return Promise.resolve();
+  const paths = {};
+  if (data.transactions) {
+    const list = normalizeTransactionList(data.transactions);
+    paths.transactions = list.length ? list : null;
   }
+  if (data.payMethods) paths.payMethods = normalizeStringList(data.payMethods);
+  if (data.categories) paths.categories = normalizeCategoryList(data.categories);
+  if (data.incomeCategories) paths.incomeCategories = normalizeCategoryList(data.incomeCategories);
+  if (data.budgets) paths.budgets = normalizeBudgets(data.budgets);
+  if (data.budgetOrders) paths.budgetOrders = normalizeBudgetOrders(data.budgetOrders);
+  if (data.fixedExpenses) paths.fixedExpenses = toList(data.fixedExpenses);
+  if (data.familyEvents) {
+    const list = normalizeFamilyEventList(data.familyEvents);
+    paths.familyEvents = list.length ? list : null;
+  }
+  if (data.memos) paths.memos = data.memos;
+  if (data.payTargets) paths.payTargets = normalizePayTargets(data.payTargets);
+  return fbUpdate(paths);
 }
 
 function setupEventListeners() {
@@ -764,11 +633,25 @@ function setupEventListeners() {
     renderTransactionList();
   });
 
+  const authorFilterSelect = document.getElementById('filterAuthor');
+  if (authorFilterSelect) {
+    authorFilterSelect.addEventListener('change', (e) => {
+      state.activeAuthorFilter = e.target.value;
+      renderTransactionList();
+    });
+  }
+
   document.getElementById('resetPayFilterBtn').addEventListener('click', () => {
     state.activePayFilter = 'ALL';
     state.activeCategoryFilter = 'ALL';
+    state.activeTypeFilter = 'ALL';
+    state.activeAuthorFilter = 'ALL';
     state.searchQuery = '';
     document.getElementById('searchInput').value = '';
+    const typeSel = document.getElementById('filterType');
+    if (typeSel) typeSel.value = 'ALL';
+    const authorSel = document.getElementById('filterAuthor');
+    if (authorSel) authorSel.value = 'ALL';
     renderFilterOptions();
     renderTransactionList();
   });
@@ -844,13 +727,6 @@ function setupEventListeners() {
   }
 
   // Google Drive Cloud Backup Modal
-  const gdriveBtn = document.getElementById('gdriveBackupBtn');
-  if (gdriveBtn) {
-    gdriveBtn.addEventListener('click', () => {
-      document.getElementById('gdriveBackupModal').classList.remove('hidden');
-    });
-  }
-
   const closeGdriveBtn = document.getElementById('closeGdriveModalBtn');
   if (closeGdriveBtn) {
     closeGdriveBtn.addEventListener('click', () => {
@@ -888,6 +764,26 @@ function setupEventListeners() {
   const applyFixedBtn = document.getElementById('applyFixedToCurrentMonthBtn');
   if (applyFixedBtn) {
     applyFixedBtn.addEventListener('click', applyFixedExpensesToCurrentMonth);
+  }
+
+  // Payment Method Monthly Target (카드 실적 게이지) Modal
+  const payTargetsBtn = document.getElementById('payTargetsBtn');
+  if (payTargetsBtn) {
+    payTargetsBtn.addEventListener('click', openPayTargetsModal);
+  }
+  const closePayTargetsBtn = document.getElementById('closePayTargetsModalBtn');
+  if (closePayTargetsBtn) {
+    closePayTargetsBtn.addEventListener('click', () => {
+      document.getElementById('payTargetsModal').classList.add('hidden');
+    });
+  }
+  const savePayTargetsBtn = document.getElementById('savePayTargetsBtn');
+  if (savePayTargetsBtn) {
+    savePayTargetsBtn.addEventListener('click', savePayTargetsFromModal);
+  }
+  const clearPayTargetsBtn = document.getElementById('clearPayTargetsBtn');
+  if (clearPayTargetsBtn) {
+    clearPayTargetsBtn.addEventListener('click', clearPayTargets);
   }
 
   // Backup & Restore & Excel Export
@@ -981,6 +877,7 @@ window.renderApp = function renderApp() {
   document.getElementById('displayYear').textContent = `${state.currentYear}년`;
   document.getElementById('displayMonth').textContent = `${state.currentMonth}월`;
 
+  renderAuthorChips();
   renderPayMethodChips();
   renderCategoryChips();
   renderFilterOptions();
@@ -1030,7 +927,7 @@ function saveMonthlyMemo() {
     m2: memoTextarea2 ? memoTextarea2.value : ''
   };
 
-  pushDataToFirebase();
+  fbSaveMemoMonth(monthKey, state.memos[monthKey]);
   alert(`${state.currentYear}년 ${state.currentMonth}월 메모가 양쪽 2칸 모두 안전하게 저장되었습니다!`);
 }
 
@@ -1086,6 +983,100 @@ function renderPayMethodChips() {
     });
     container.appendChild(chip);
   });
+}
+
+function renderAuthorChips() {
+  const container = document.getElementById('authorChips');
+  if (!container) return;
+  container.innerHTML = '';
+  const current = AUTHOR_OPTIONS.some(o => o.value === state.author) ? state.author : '공동';
+  AUTHOR_OPTIONS.forEach(opt => {
+    const isSelected = current === opt.value;
+    const chip = document.createElement('div');
+    chip.className = `chip-tag author-chip ${isSelected ? 'selected' : ''}`;
+    chip.innerHTML = `
+      <span class="chip-icon">${opt.icon}</span>
+      <span class="chip-label">${opt.label}</span>
+      ${isSelected ? '<span class="chip-check">✓</span>' : ''}
+    `;
+    chip.addEventListener('click', () => {
+      state.author = opt.value;
+      try { localStorage.setItem(AUTHOR_STORAGE_KEY, state.author); } catch (err) {}
+      renderAuthorChips();
+    });
+    container.appendChild(chip);
+  });
+}
+
+function getAuthorOption(author) {
+  return AUTHOR_OPTIONS.find(o => o.value === author) || null;
+}
+
+function getAuthorIcon(author) {
+  const opt = getAuthorOption(author);
+  return opt ? opt.icon : '✍️';
+}
+
+function getAuthorClass(author) {
+  if (author === '상헌') return 'sangheon';
+  if (author === '소영') return 'soyoung';
+  return 'joint';
+}
+
+// ==========================================
+// 💳 결제수단별 월 목표 금액 (카드 실적 게이지)
+// ==========================================
+function renderPayTargetsModalList() {
+  const container = document.getElementById('payTargetsList');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!state.payMethods || state.payMethods.length === 0) {
+    container.innerHTML = '<div class="chip-empty-msg">등록된 결제수단이 없습니다.</div>';
+    return;
+  }
+  const payTargets = state.payTargets || {};
+  state.payMethods.forEach(pm => {
+    const target = Number(payTargets[pm]) || 0;
+    const row = document.createElement('div');
+    row.className = 'pay-target-row';
+    row.innerHTML = `
+      <span class="pay-target-name">${getPayMethodIcon(pm)} ${escapeHtml(pm)}</span>
+      <span class="pay-target-input-wrap">
+        <input type="text" class="numeric-only-input pay-target-input" data-pm="${escapeHtml(pm)}" placeholder="목표 없음" value="${target > 0 ? formatAmountInputValue(target) : ''}" autocomplete="off" inputmode="numeric">
+        <span class="pay-target-unit">원</span>
+      </span>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function openPayTargetsModal() {
+  renderPayTargetsModalList();
+  const modal = document.getElementById('payTargetsModal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function savePayTargetsFromModal() {
+  const next = {};
+  document.querySelectorAll('.pay-target-input').forEach(inp => {
+    const pm = inp.dataset.pm;
+    const amount = parseFormattedAmount(inp.value);
+    if (amount > 0) next[pm] = amount;
+  });
+  state.payTargets = next;
+  fbSavePayTargets();
+  const modal = document.getElementById('payTargetsModal');
+  if (modal) modal.classList.add('hidden');
+  renderTransactionList();
+  alert('💳 결제수단별 월 목표 금액이 저장되었습니다!');
+}
+
+function clearPayTargets() {
+  if (!confirm('모든 결제수단의 월 목표 금액을 초기화하시겠습니까?')) return;
+  state.payTargets = {};
+  fbSavePayTargets();
+  renderPayTargetsModalList();
+  renderTransactionList();
 }
 
 function renderCategoryChips() {
@@ -1182,6 +1173,9 @@ function renderFilterOptions() {
     catSelect.appendChild(opt);
   });
   catSelect.value = state.activeCategoryFilter;
+
+  const authorSelect = document.getElementById('filterAuthor');
+  if (authorSelect) authorSelect.value = state.activeAuthorFilter;
 }
 
 function getCurrentMonthTransactions() {
@@ -1376,7 +1370,7 @@ function handleAddBudgetCategory() {
   localStorage.setItem('couple_budget_budget_orders', JSON.stringify(state.budgetOrders));
   localStorage.setItem('couple_budget_budgets', JSON.stringify(state.budgets));
 
-  pushDataToFirebase();
+  fbSaveBudgetMonth(monthKey, state.budgets[monthKey], state.budgetOrders[monthKey]);
   renderBudgets();
   renderSummaryCards();
 }
@@ -1401,7 +1395,7 @@ window.removeBudgetCategory = function(cat) {
   }
   localStorage.setItem('couple_budget_budgets', JSON.stringify(state.budgets));
 
-  pushDataToFirebase();
+  fbSaveBudgetMonth(monthKey, state.budgets[monthKey], state.budgetOrders ? state.budgetOrders[monthKey] : null);
   renderBudgets();
   renderSummaryCards();
 };
@@ -1438,7 +1432,7 @@ window.moveBudgetCategory = function(idx, direction) {
   localStorage.setItem('couple_budget_budget_orders', JSON.stringify(state.budgetOrders));
   localStorage.setItem('couple_budget_budgets', JSON.stringify(state.budgets));
 
-  pushDataToFirebase();
+  fbSaveBudgetMonth(monthKey, state.budgets[monthKey], state.budgetOrders[monthKey]);
   renderBudgets();
 };
 
@@ -1474,7 +1468,7 @@ function copyPrevMonthBudget() {
   }
   localStorage.setItem('couple_budget_budgets', JSON.stringify(state.budgets));
 
-  pushDataToFirebase();
+  fbSaveBudgetMonth(curMonthKey, state.budgets[curMonthKey], state.budgetOrders ? state.budgetOrders[curMonthKey] : null);
   renderBudgets();
   renderSummaryCards();
   alert(`📋 ${prevMonth}월의 예산 설정이 이번 달로 성공적으로 복사되었습니다!`);
@@ -1508,7 +1502,7 @@ function saveBudgets() {
   localStorage.setItem('couple_budget_budgets', JSON.stringify(state.budgets));
   localStorage.setItem('couple_budget_budget_orders', JSON.stringify(state.budgetOrders));
 
-  pushDataToFirebase();
+  fbSaveBudgetMonth(monthKey, state.budgets[monthKey], state.budgetOrders[monthKey]);
   alert(`${state.currentYear}년 ${state.currentMonth}월 카테고리별 목표 예산이 저장되었습니다!`);
   renderSummaryCards();
 }
@@ -1521,13 +1515,48 @@ function renderTransactionList() {
   
   const payTotals = {};
   monthTxs.filter(tx => tx.type === 'expense').forEach(tx => {
-    payTotals[tx.payMethod] = (payTotals[tx.payMethod] || 0) + Number(tx.amount);
+    const pm = tx.payMethod || '기타';
+    payTotals[pm] = (payTotals[pm] || 0) + (Number(tx.amount) || 0);
   });
 
-  Object.entries(payTotals).forEach(([pm, total]) => {
+  // 목표가 설정된 결제수단은 이번 달 지출이 없어도 진행 바와 함께 표시한다.
+  const payTargets = state.payTargets || {};
+  const payMethodOrder = [];
+  Object.keys(payTotals).forEach(pm => payMethodOrder.push(pm));
+  Object.keys(payTargets).forEach(pm => {
+    if (!payMethodOrder.includes(pm) && (state.payMethods || []).includes(pm)) payMethodOrder.push(pm);
+  });
+
+  payMethodOrder.forEach(pm => {
+    const total = payTotals[pm] || 0;
+    const target = Number(payTargets[pm]) || 0;
+    const achieved = target > 0 && total >= target;
     const chip = document.createElement('div');
-    chip.className = `pay-summary-chip ${state.activePayFilter === pm ? 'active-filter' : ''}`;
-    chip.innerHTML = `💳 ${pm} <span style="font-weight:800;">${total.toLocaleString()} 원</span>`;
+    chip.className = `pay-summary-chip${state.activePayFilter === pm ? ' active-filter' : ''}${achieved ? ' achieved' : ''}`;
+
+    let targetHtml = '';
+    if (target > 0) {
+      const pct = Math.round((total / target) * 100);
+      const cappedPct = Math.max(0, Math.min(pct, 100));
+      const remain = target - total;
+      targetHtml = `
+        <div class="pay-target-wrap">
+          <div class="pay-target-track">
+            <div class="pay-target-fill${achieved ? ' achieved' : ''}" style="width: ${cappedPct}%;"></div>
+          </div>
+          <div class="pay-target-meta">
+            <span class="pay-target-goal">목표 ${target.toLocaleString()}원</span>
+            <span class="pay-target-pct">${achieved ? `🎉 ${pct}% 달성` : `${pct}%`}</span>
+            <span class="pay-target-remain">${achieved ? `${Math.abs(remain).toLocaleString()}원 초과` : `남은 ${Math.max(remain, 0).toLocaleString()}원`}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    chip.innerHTML = `
+      <div class="pay-chip-main">💳 ${escapeHtml(pm)} <span class="pay-chip-amount">${total.toLocaleString()} 원</span></div>
+      ${targetHtml}
+    `;
     chip.addEventListener('click', () => {
       state.activePayFilter = state.activePayFilter === pm ? 'ALL' : pm;
       state.activeCategoryFilter = 'ALL';
@@ -1541,13 +1570,15 @@ function renderTransactionList() {
     if (state.activeTypeFilter !== 'ALL' && tx.type !== state.activeTypeFilter) return false;
     if (state.activePayFilter !== 'ALL' && tx.payMethod !== state.activePayFilter) return false;
     if (state.activeCategoryFilter !== 'ALL' && tx.category !== state.activeCategoryFilter) return false;
+    if (state.activeAuthorFilter !== 'ALL' && (tx.author || '') !== state.activeAuthorFilter) return false;
     if (state.searchQuery) {
       const q = state.searchQuery;
       const matchMemo = tx.memo && tx.memo.toLowerCase().includes(q);
       const matchCat = tx.category && tx.category.toLowerCase().includes(q);
       const matchPay = tx.payMethod && tx.payMethod.toLowerCase().includes(q);
       const matchAmt = tx.amount.toString().includes(q);
-      if (!matchMemo && !matchCat && !matchPay && !matchAmt) return false;
+      const matchAuthor = tx.author && tx.author.toLowerCase().includes(q);
+      if (!matchMemo && !matchCat && !matchPay && !matchAmt && !matchAuthor) return false;
     }
     return true;
   });
@@ -1557,7 +1588,7 @@ function renderTransactionList() {
   const labelElem = document.getElementById('filterTotalLabel');
   const amountElem = document.getElementById('filterTotalAmount');
 
-  const isFilteringActive = state.activePayFilter !== 'ALL' || state.activeCategoryFilter !== 'ALL' || state.activeTypeFilter !== 'ALL' || Boolean(state.searchQuery);
+  const isFilteringActive = state.activePayFilter !== 'ALL' || state.activeCategoryFilter !== 'ALL' || state.activeTypeFilter !== 'ALL' || state.activeAuthorFilter !== 'ALL' || Boolean(state.searchQuery);
 
   if (banner && isFilteringActive) {
     banner.classList.remove('hidden');
@@ -1578,6 +1609,7 @@ function renderTransactionList() {
     if (state.activeCategoryFilter !== 'ALL') filterDescriptions.push(`🏷️ ${state.activeCategoryFilter}`);
     if (state.activeTypeFilter === 'income') filterDescriptions.push(`💰 수입만`);
     if (state.activeTypeFilter === 'expense') filterDescriptions.push(`💸 지출만`);
+    if (state.activeAuthorFilter !== 'ALL') filterDescriptions.push(`✍️ 작성자 ${state.activeAuthorFilter}`);
     if (state.searchQuery) filterDescriptions.push(`🔍 "${state.searchQuery}"`);
 
     const filterTitle = filterDescriptions.join(' + ');
@@ -1650,6 +1682,7 @@ function renderTransactionList() {
             <div class="tx-badges">
               <span class="badge">${tx.category}</span>
               ${tx.payMethod ? `<span class="badge warning">💳 ${tx.payMethod}</span>` : ''}
+              ${tx.author ? `<span class="badge author-badge author-${getAuthorClass(tx.author)}">${getAuthorIcon(tx.author)} ${escapeHtml(tx.author)}</span>` : ''}
             </div>
           </div>
         </div>
@@ -1674,6 +1707,7 @@ function handleAddOrUpdateTx() {
   const date = document.getElementById('txDate').value;
   const amount = parseFormattedAmount(document.getElementById('txAmount').value);
   const memo = document.getElementById('txMemo').value.trim();
+  const author = state.author || '공동';
 
   if (!date || !amount || amount <= 0) {
     alert('날짜와 올바른 금액을 입력해주세요.');
@@ -1683,38 +1717,43 @@ function handleAddOrUpdateTx() {
   if (state.editingTxId) {
     const idx = state.transactions.findIndex(t => String(t.id) === String(state.editingTxId));
     if (idx !== -1) {
-      state.transactions[idx] = {
+      const updatedTx = {
         ...state.transactions[idx],
         type: state.type,
         date,
         amount,
         payMethod: state.selectedPayMethod,
         category: state.selectedCategory,
-        memo
+        memo,
+        author
       };
+      state.transactions[idx] = updatedTx;
+      fbUpsertTransaction(updatedTx);
     }
     state.editingTxId = null;
   } else {
     const newTx = {
-      id: 'tx-' + Date.now(),
+      id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       type: state.type,
       date,
       amount,
       payMethod: state.selectedPayMethod,
       category: state.selectedCategory,
-      memo
+      memo,
+      author
     };
     state.transactions.push(newTx);
+    fbUpsertTransaction(newTx);
   }
 
   const submitBtn = document.getElementById('addTxSubmitBtn');
   submitBtn.textContent = '+ 내역 추가하기';
   submitBtn.style.backgroundColor = '';
 
-  pushDataToFirebase();
-
   document.getElementById('txAmount').value = '';
   document.getElementById('txMemo').value = '';
+
+  renderApp();
 }
 
 window.editTx = function(id) {
@@ -1743,6 +1782,12 @@ window.editTx = function(id) {
   state.selectedPayMethod = tx.payMethod || (state.type === 'income' ? '현금' : state.payMethods[0]);
   state.selectedCategory = tx.category || (state.type === 'income' ? state.incomeCategories[0] : state.categories[0]);
 
+  if (tx.author && AUTHOR_OPTIONS.some(o => o.value === tx.author)) {
+    state.author = tx.author;
+    try { localStorage.setItem(AUTHOR_STORAGE_KEY, state.author); } catch (err) {}
+  }
+
+  renderAuthorChips();
   renderPayMethodChips();
   renderCategoryChips();
 
@@ -1756,8 +1801,9 @@ window.editTx = function(id) {
 
 window.deleteTx = function(id) {
   if (confirm('이 내역을 삭제하시겠습니까?')) {
-    state.transactions = state.transactions.filter(t => t.id !== id);
-    pushDataToFirebase();
+    state.transactions = state.transactions.filter(t => String(t.id) !== String(id));
+    fbDeleteTransaction(id);
+    renderApp();
   }
 };
 
@@ -2336,9 +2382,9 @@ function getCategoryEmoji(cat) {
   if (!cat) return '🏷️';
   const map = {
     '식비': '🛒', '생활비': '🏠', '관리비': '🏢', '가스비': '🔥', '유류비': '⛽', '하이패스': '🛣️',
-    '상헌교통비': '🚌', '구독인터넷': '📡', '외식': '🍔', '여행지금': '✈️', '네일': '💅', '미용실': '💈',
+    '상헌교통비': '🚌', '구독인터넷': '📡', '외식': '🍔', '여행자금': '✈️', '네일': '💅', '미용실': '💈',
     '교통비': '🚌', '운동': '🏋️', '의': '👗', '주': '🏠', '연금': '💵', '대출이자': '🏦',
-    '소영': '👩', '상헌': '👨', '의료비': '💊', '예비자금': '💰', '상연용돈': '👛', '소영용돈': '👛', '상헌용돈': '👛',
+    '소영': '👩', '상헌': '👨', '의료비': '💊', '예비자금': '💰', '소영용돈': '👛', '상헌용돈': '👛',
     '특수생활비': '🎁', '보험': '🛡️', '통신비': '📱', '동생': '👧', '고정비': '📌',
     '주택청약': '🏡', '청년': '🌱', '투자': '📈', '학식': '🍱', '적금': '🏦',
     '급여': '💵', '추가수입': '💵', '기타수입': '💰', '보너스': '🎉', '금융수입': '📈', '이월': '🔄',
@@ -2372,7 +2418,8 @@ function exportBackupJSON() {
     budgetOrders: state.budgetOrders,
     fixedExpenses: state.fixedExpenses,
     familyEvents: state.familyEvents,
-    memos: state.memos
+    memos: state.memos,
+    payTargets: state.payTargets
   };
   const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -2388,24 +2435,26 @@ function importBackupJSON(e) {
   reader.onload = (event) => {
     try {
       const data = JSON.parse(event.target.result);
-      if (data.transactions) state.transactions = data.transactions;
-      if (data.payMethods) state.payMethods = data.payMethods;
-      if (data.categories) state.categories = data.categories;
-      if (data.incomeCategories) state.incomeCategories = data.incomeCategories;
-      if (data.budgets) state.budgets = data.budgets;
-      if (data.budgetOrders) state.budgetOrders = data.budgetOrders;
-      if (data.fixedExpenses) state.fixedExpenses = data.fixedExpenses;
-      if (data.familyEvents) state.familyEvents = data.familyEvents;
+      if (data.transactions) state.transactions = normalizeTransactionList(data.transactions);
+      if (data.payMethods) state.payMethods = normalizeStringList(data.payMethods);
+      if (data.categories) state.categories = normalizeCategoryList(data.categories);
+      if (data.incomeCategories) state.incomeCategories = normalizeCategoryList(data.incomeCategories);
+      if (data.budgets) state.budgets = normalizeBudgets(data.budgets);
+      if (data.budgetOrders) state.budgetOrders = normalizeBudgetOrders(data.budgetOrders);
+      if (data.fixedExpenses) state.fixedExpenses = toList(data.fixedExpenses);
+      if (data.familyEvents) state.familyEvents = normalizeFamilyEventList(data.familyEvents);
       if (data.memos) state.memos = data.memos;
+      if (data.payTargets) state.payTargets = normalizePayTargets(data.payTargets);
 
-      pushDataToFirebase();
-      alert('데이터 복원이 완료되었습니다!');
+      fbApplyBackup(data);
+      alert('데이터 복원이 완료되었습니다! (Firebase 공유방에도 반영됩니다)');
       renderApp();
     } catch (err) {
       alert('유효하지 않은 백업 파일입니다.');
     }
   };
   reader.readAsText(file);
+  e.target.value = '';
 }
 
 function exportToCSV() {
@@ -2468,24 +2517,42 @@ function exportToCSV() {
 function openRoomModal() {
   document.getElementById('coupleRoomModal').classList.remove('hidden');
   document.getElementById('roomCodeInput').value = state.roomCode;
+  const codeEl = document.getElementById('currentRoomCodeText');
+  if (codeEl) codeEl.textContent = state.roomCode;
 }
 
 function saveRoomCode() {
-  const newCode = document.getElementById('roomCodeInput').value.trim();
-  if (newCode) {
-    state.roomCode = newCode;
-    localStorage.setItem('couple_room_code', newCode);
-    initFirebaseSync();
-    document.getElementById('coupleRoomModal').classList.add('hidden');
-    alert('부부 공유 코드가 변경 및 저장되었습니다!');
+  const newCode = sanitizeRoomCode(document.getElementById('roomCodeInput').value);
+  if (!newCode) {
+    alert('공유 코드를 영문/숫자로 입력해 주세요. (예: ourhouse2026)');
+    return;
   }
+  state.roomCode = newCode;
+  try { localStorage.setItem(ROOM_CODE_STORAGE_KEY, newCode); } catch (err) {}
+
+  // 주소의 ?room= 값도 함께 바꿔 새로고침·북마크에서도 같은 방으로 연결되게 한다.
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', newCode);
+    window.history.replaceState(null, '', url.toString());
+  } catch (err) {}
+
+  document.getElementById('coupleRoomModal').classList.add('hidden');
+  initFirebaseSync();
+  alert(`부부 공유 코드가 "${newCode}"(으)로 변경 및 저장되었습니다!\n배우자에게는 [초대 링크 보내기]로 주소를 전달하세요.`);
 }
 
 function copyInviteLink() {
   const baseUrl = window.location.origin + window.location.pathname;
   const inviteUrl = `${baseUrl}?room=${encodeURIComponent(state.roomCode)}`;
-  navigator.clipboard.writeText(inviteUrl);
-  alert('카톡 초댓링크가 복사되었습니다! 상대방에게 전달하시면 클릭 한 번으로 자동 동기화됩니다:\n' + inviteUrl);
+  const showUrl = () => alert('카톡 초대 링크가 복사되었습니다! 상대방에게 전달하시면 같은 공유방으로 바로 연결됩니다:\n' + inviteUrl);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(inviteUrl).then(showUrl).catch(() => {
+      window.prompt('아래 링크를 복사해서 전달해 주세요:', inviteUrl);
+    });
+  } else {
+    window.prompt('아래 링크를 복사해서 전달해 주세요:', inviteUrl);
+  }
 }
 
 // Modal Tag Management
@@ -2563,7 +2630,7 @@ window.moveTagItem = function(idx, direction) {
   items[idx] = items[targetIdx];
   items[targetIdx] = temp;
 
-  pushDataToFirebase();
+  fbSaveTagList(currentManageType, items);
   renderManageTagList();
   renderApp();
 };
@@ -2573,7 +2640,7 @@ document.getElementById('addNewTagBtn').addEventListener('click', () => {
   const name = input.value.trim();
   if (name && !state[currentManageType].includes(name)) {
     state[currentManageType].push(name);
-    pushDataToFirebase();
+    fbSaveTagList(currentManageType, state[currentManageType]);
     input.value = '';
     renderManageTagList();
     renderApp();
@@ -2582,7 +2649,7 @@ document.getElementById('addNewTagBtn').addEventListener('click', () => {
 
 window.removeTagItem = function(idx) {
   state[currentManageType].splice(idx, 1);
-  pushDataToFirebase();
+  fbSaveTagList(currentManageType, state[currentManageType]);
   renderManageTagList();
   renderApp();
 };
@@ -2674,9 +2741,10 @@ function handleAddFixedItem() {
   }
 
   if (!state.fixedExpenses) state.fixedExpenses = [];
-  state.fixedExpenses.push({ title, amount, payMethod, category });
+  const newFixedItem = { title, amount, payMethod, category: normalizeCategoryName(category) };
+  state.fixedExpenses.push(newFixedItem);
 
-  pushDataToFirebase();
+  fbAddFixedExpense(newFixedItem);
   document.getElementById('fixedTitleInput').value = '';
   document.getElementById('fixedAmountInput').value = '';
   renderFixedItemsList();
@@ -2684,8 +2752,9 @@ function handleAddFixedItem() {
 
 window.removeFixedItem = function(idx) {
   if (state.fixedExpenses && state.fixedExpenses[idx]) {
+    const removedItem = state.fixedExpenses[idx];
     state.fixedExpenses.splice(idx, 1);
-    pushDataToFirebase();
+    fbDeleteFixedExpense(removedItem);
     renderFixedItemsList();
   }
 };
@@ -2696,29 +2765,45 @@ function applyFixedExpensesToCurrentMonth() {
     return;
   }
 
-  // Generate 1st day of current selected year/month
-  const firstDayStr = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}-01`;
+  const monthPrefix = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}`;
+  const firstDayStr = `${monthPrefix}-01`;
+
+  // 현재 연·월에 이미 같은 (항목명/메모 + 금액) 지출이 있으면 중복으로 보고 건너뛴다.
+  const monthExpenses = state.transactions.filter(t => t.type === 'expense' && typeof t.date === 'string' && t.date.slice(0, 7) === monthPrefix);
+  const seenKeys = new Set(monthExpenses.map(t => `${String(t.memo || '').trim()}__${Number(t.amount) || 0}`));
 
   let addedCount = 0;
+  let skippedCount = 0;
+
   state.fixedExpenses.forEach((item, i) => {
+    const title = String(item.title || '').trim();
+    const amount = Number(item.amount) || 0;
+    const dupKey = `${title}__${amount}`;
+    if (seenKeys.has(dupKey)) {
+      skippedCount++;
+      return;
+    }
+    seenKeys.add(dupKey);
+
     const newTx = {
-      id: `tx-fixed-${Date.now()}-${i}`,
+      id: `tx-fixed-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
       type: 'expense',
       date: firstDayStr,
-      amount: item.amount,
+      amount,
       payMethod: item.payMethod,
-      category: item.category,
-      memo: item.title
+      category: normalizeCategoryName(item.category),
+      memo: title,
+      author: '공동'
     };
     state.transactions.push(newTx);
+    fbUpsertTransaction(newTx);
     addedCount++;
   });
 
-  pushDataToFirebase();
   renderApp();
 
   document.getElementById('fixedExpenseModal').classList.add('hidden');
-  alert(`⚡ ${state.currentYear}년 ${state.currentMonth}월 지출 내역으로 고정지출 ${addedCount}건이 1초 만에 자동 등록되었습니다!`);
+  alert(`⚡ ${state.currentYear}년 ${state.currentMonth}월 고정지출 처리 완료!\n추가 ${addedCount}건 / 중복 건너뜀 ${skippedCount}건`);
 }
 
 // ==========================================
@@ -2838,7 +2923,7 @@ function handleAddEventRecord() {
   };
 
   state.familyEvents.push(newEvent);
-  pushDataToFirebase();
+  fbUpsertFamilyEvent(newEvent);
 
   document.getElementById('eventName').value = '';
   document.getElementById('eventRelation').value = '';
@@ -2877,7 +2962,7 @@ function handleSaveEditEvent() {
 
   const idx = (state.familyEvents || []).findIndex(e => String(e.id) === String(id));
   if (idx !== -1) {
-    state.familyEvents[idx] = {
+    const updatedEvent = {
       ...state.familyEvents[idx],
       date,
       type,
@@ -2885,8 +2970,9 @@ function handleSaveEditEvent() {
       relation,
       amount
     };
+    state.familyEvents[idx] = updatedEvent;
 
-    pushDataToFirebase();
+    fbUpsertFamilyEvent(updatedEvent);
     renderEventsTab();
     document.getElementById('editEventModal').classList.add('hidden');
     alert(`✏️ '${name}' 님의 경조사 내역이 수정되었습니다.`);
@@ -2896,7 +2982,7 @@ function handleSaveEditEvent() {
 window.deleteEventRecord = function(id) {
   if (confirm('이 경조사 기록을 정말 삭제하시겠습니까?')) {
     state.familyEvents = state.familyEvents.filter(ev => String(ev.id) !== String(id));
-    pushDataToFirebase();
+    fbDeleteFamilyEvent(id);
     renderEventsTab();
   }
 };

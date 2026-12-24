@@ -2,8 +2,15 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>💰 부부 실시간 공동 가계부</title>
+  <meta name="theme-color" content="#5850ec">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="가계부">
   <link rel="stylesheet" href="styles.css">
   <!-- Chart.js for visualization -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -96,6 +103,16 @@
         </div>
 
         <form id="transactionForm" onsubmit="return false;">
+          <!-- Author Selector (상헌 / 소영 / 공동) -->
+          <div class="form-group">
+            <div class="section-label-with-action">
+              <label>작성자</label>
+            </div>
+            <div class="chip-group author-chip-group" id="authorChips">
+              <!-- Dynamically populated author chips -->
+            </div>
+          </div>
+
           <!-- Date Field -->
           <div class="form-group">
             <label for="txDate">날짜</label>
@@ -170,7 +187,10 @@
         <div class="tab-content active" id="listTab">
           <!-- Summary of Payment Methods Expenditure -->
           <div class="pay-summary-bar" id="paySummaryBar">
-            <div class="pay-summary-title">💳 결제수단별 이번 달 지출 금액 (클릭 시 해당 결제수단 내역만 보기)</div>
+            <div class="pay-summary-head">
+              <div class="pay-summary-title">💳 결제수단별 이번 달 지출 금액 (클릭 시 해당 결제수단 내역만 보기)</div>
+              <button type="button" id="payTargetsBtn" class="pay-targets-btn" title="결제수단별 월 목표 금액(카드 실적) 설정">🎯 실적 목표 설정</button>
+            </div>
             <div class="pay-summary-chips" id="paySummaryChips">
               <!-- Populated by JS -->
             </div>
@@ -193,6 +213,12 @@
             </select>
             <select id="filterCategory" class="filter-select">
               <option value="ALL">전체 카테고리</option>
+            </select>
+            <select id="filterAuthor" class="filter-select">
+              <option value="ALL">전체 작성자</option>
+              <option value="상헌">👨 상헌</option>
+              <option value="소영">👩 소영</option>
+              <option value="공동">👫 공동</option>
             </select>
           </div>
 
@@ -338,7 +364,7 @@
           </div>
 
           <!-- Event Summary Cards Grid -->
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; margin-bottom: 16px;">
+          <div class="events-summary-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; margin-bottom: 16px;">
             <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: var(--radius-md); padding: 12px 16px;">
               <span style="font-size: 12px; color: #047857; font-weight: 700;">🎁 총 받은 축의금</span>
               <div id="eventTotalReceivedWedding" style="font-size: 18px; font-weight: 800; color: #059669; margin-top: 4px;">0 원</div>
@@ -360,7 +386,7 @@
           <!-- New Event Record Form Box -->
           <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
             <h4 style="margin-bottom: 12px; font-size: 15px; color: var(--primary-color);">+ 새 경조사 내역 추가하기</h4>
-            <form id="eventRecordForm" onsubmit="return false;" style="display: grid; grid-template-columns: 140px 150px 140px 1fr 140px 100px; gap: 8px; align-items: center;">
+            <form id="eventRecordForm" class="event-record-form" onsubmit="return false;" style="display: grid; grid-template-columns: 140px 150px 140px 1fr 140px 100px; gap: 8px; align-items: center;">
               <input type="date" id="eventDate" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color);">
               <select id="eventType" required style="padding: 8px; font-size: 13px; border-radius: 6px; border: 1px solid var(--border-color);">
                 <option value="sent_wedding">💌 보낸 축의금</option>
@@ -431,10 +457,11 @@
           <input type="text" id="roomCodeInput" lang="en" placeholder="예: ourhouse2026">
         </div>
         <button id="copyInviteLinkBtn" class="submit-btn" style="background:#10b981; margin-bottom:10px;">
-          🔗 배우자에게 카톡 초댓링크 보내기 (추천!)
+          🔗 배우자에게 카톡 초대 링크 보내기 (추천!)
         </button>
         <div class="sync-status-box">
-          🟢 <b>실시간 동기화 상태</b>: <span id="firebaseStatusText" class="badge success">연결됨</span>
+          🟢 <b>실시간 동기화 상태</b>: <span id="firebaseStatusText" class="badge success">연결됨</span><br>
+          <span style="font-size:12px; color:var(--text-secondary);">현재 공유방 코드: <b id="currentRoomCodeText">myhouse-main-room</b></span>
         </div>
       </div>
       <div class="modal-footer">
@@ -476,7 +503,7 @@
       </div>
       <div class="modal-body">
         <p class="guide-text">
-          가계부 전체 데이터(4월~8월 내역, 예산, 메모)가 <b>구글 드라이브 안전 클라우드 백업 파일</b>로 즉시 생성됩니다.<br>핸드폰이나 컴퓨터를 바꿔도 클릭 한 번으로 100% 복원됩니다!
+          가계부 전체 데이터(거래 내역, 예산, 메모, 경조사 장부)가 <b>구글 드라이브 안전 클라우드 백업 파일</b>로 즉시 생성됩니다.<br>핸드폰이나 컴퓨터를 바꿔도 클릭 한 번으로 100% 복원됩니다!
         </p>
         <div style="background:var(--bg-card-subtle); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border-color); text-align:center; margin-bottom:12px;">
           <span style="font-size:32px;">📁</span>
@@ -570,6 +597,28 @@
           </div>
           <button type="submit" id="saveEditEventBtn" class="submit-btn" style="margin-top: 10px;">변경사항 저장</button>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for Payment Method Monthly Targets (카드 실적 게이지) -->
+  <div id="payTargetsModal" class="modal-overlay hidden">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3>🎯 결제수단별 월 목표 실적 설정</h3>
+        <button class="modal-close-btn" id="closePayTargetsModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="guide-text">
+          카드 실적처럼 결제수단별로 <b>매달 쓰려는 목표 금액</b>을 정해 두면, 이번 달 지출 금액 아래에 진행 바가 표시됩니다.<br>비워 두면 목표 없음으로 처리되고, 달성하면 초록색으로 강조됩니다.
+        </p>
+        <div id="payTargetsList" class="pay-targets-list">
+          <!-- Dynamically populated payment method target inputs -->
+        </div>
+      </div>
+      <div class="modal-footer" style="display:flex; gap:8px; justify-content:flex-end;">
+        <button id="clearPayTargetsBtn" class="action-btn-sm" style="background:var(--bg-card-subtle); color:var(--text-secondary); border:1px solid var(--border-color);">전체 초기화</button>
+        <button id="savePayTargetsBtn" class="submit-btn" style="width:auto; padding:8px 16px; margin-top:0;">💾 목표 저장</button>
       </div>
     </div>
   </div>
